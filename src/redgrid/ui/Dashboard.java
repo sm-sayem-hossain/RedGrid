@@ -546,6 +546,10 @@ public class Dashboard extends JFrame {
                 ThemeKits.error(this, "Phone must be a valid 11-digit Bangladeshi number (e.g. 01712345678).");
                 return;
             }
+            if (Store.phoneTakenByOther(newPhone, me.getId())) {
+                ThemeKits.error(this, "This phone number is already registered to another account.");
+                return;
+            }
 
             BloodGroup newBg = BloodGroup.fromLabel((String) bloodCombo.getSelectedItem());
             me.setName(newName);

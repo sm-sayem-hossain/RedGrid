@@ -4,6 +4,7 @@ import redgrid.model.*;
 import redgrid.persistence.FilePersistenceManager;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Pattern;
@@ -81,9 +82,9 @@ public final class Store {
 
     // ---------- users ----------
 
-    public static List<User> getUsers()      { return users; }
-    public static List<BloodRequest> getRequests() { return requests; }
-    public static List<DonationRecord> getRecords() { return records; }
+    public static List<User> getUsers()      { return Collections.unmodifiableList(users); }
+    public static List<BloodRequest> getRequests() { return Collections.unmodifiableList(requests); }
+    public static List<DonationRecord> getRecords() { return Collections.unmodifiableList(records); }
 
     public static List<Donor> donors() {
         List<Donor> list = new ArrayList<>();
@@ -132,6 +133,11 @@ public final class Store {
 
     private static boolean phoneTaken(String phone) {
         return users.stream().anyMatch(u -> u.getPhone().equals(phone));
+    }
+
+    /** True when another account (not {@code ownerId}) already uses this phone. */
+    public static boolean phoneTakenByOther(String phone, String ownerId) {
+        return users.stream().anyMatch(u -> u.getPhone().equals(phone) && !u.getId().equals(ownerId));
     }
 
     private static String nextId(String prefix) {
