@@ -4,11 +4,13 @@ import redgrid.model.*;
 import redgrid.service.Store;
 
 import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 
 /**
  * Admin console: registry audit (users), request monitor, and donation log
- * in deck-styled tables with mono headers.
+ * in deck-styled tables with mono headers. Requests can be closed and
+ * non-admin accounts removed from here.
  */
 public class AdminConsole extends JFrame {
 
@@ -46,7 +48,26 @@ public class AdminConsole extends JFrame {
             rows.add(new String[]{u.getId(), u.getName(), u.getPhone(),
                     u.getDistrict(), u.getRole().name(), group, status});
         }
-        return wrap(cols, rows.toArray(new String[0][]));
+        DefaultTableModel model = readOnlyModel(rows, cols);
+        JTable table = styledTable(model);
+
+        JButton remove = Theme.button("Remove Selected Account", false);
+        remove.addActionListener(e -> {
+            int row = table.getSelectedRow();
+            if (row < 0) { ThemeKits.error(this, "Select an account to remove."); return; }
+            String id = String.valueOf(table.getValueAt(row, 0));
+            User target = Store.findById(id);
+            if (target == null) { model.removeRow(row); return; }
+            int ok = JOptionPane.showConfirmDialog(this,
+                "Remove " + target.getName() + " (" + id + ")?",
+                "Confirm removal", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (ok != JOptionPane.YES_OPTION) return;
+            String err = Store.removeAccount(target);
+            if (err != null) { ThemeKits.error(this, err); return; }
+            model.removeRow(row);
+        });
+
+        return wrapTable(table, actionRow(remove));
     }
 
     private JPanel requestMonitor() {
@@ -61,7 +82,23 @@ public class AdminConsole extends JFrame {
                     String.valueOf(r.alertedCount()),
                     r.getStatus().name()});
         }
-        return wrap(cols, rows.toArray(new String[0][]));
+        DefaultTableModel model = readOnlyModel(rows, cols);
+        JTable table = styledTable(model);
+
+        JButton close = Theme.button("Close Selected Request", false);
+        close.addActionListener(e -> {
+            int row = table.getSelectedRow();
+            if (row < 0) { ThemeKits.error(this, "Select a request to close."); return; }
+            String id = String.valueOf(table.getValueAt(row, 0));
+            BloodRequest req = null;
+            for (BloodRequest r : Store.getRequests()) if (r.getId().equals(id)) { req = r; break; }
+            if (req == null) { model.removeRow(row); return; }
+            String err = Store.adminCloseRequest(req);
+            if (err != null) { ThemeKits.error(this, err); return; }
+            model.setValueAt(req.getStatus().name(), row, 8);
+        });
+
+        return wrapTable(table, actionRow(close));
     }
 
     private JPanel donationLog() {
@@ -72,17 +109,39 @@ public class AdminConsole extends JFrame {
                     d.getBloodGroup().label(), d.getHospital(), d.getDistrict(),
                     d.getDate().toString()});
         }
-        return wrap(cols, rows.toArray(new String[0][]));
+        JTable table = styledTable(readOnlyModel(rows, cols));
+        table.setEnabled(false);
+        return wrapTable(table, null);
     }
 
-    private JPanel wrap(String[] cols, String[][] rows) {
+    private DefaultTableModel readOnlyModel(java.util.List<String[]> rows, String[] cols) {
+        return new DefaultTableModel(rows.toArray(new String[0][]), cols) {
+            @Override public boolean isCellEditable(int row, int column) { return false; }
+        };
+    }
+
+    private JTable styledTable(DefaultTableModel model) {
+        JTable table = new JTable(model);
+        Theme.styleTable(table);
+        table.setRowSelectionAllowed(true);
+        return table;
+    }
+
+    private JPanel actionRow(JButton button) {
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 10));
+        footer.setOpaque(false);
+        footer.add(button);
+        return footer;
+    }
+
+    private JPanel wrapTable(JTable table, JComponent footer) {
         JPanel panel = Theme.panel(Theme.BG);
         panel.setLayout(new BorderLayout());
         panel.setBorder(BorderFactory.createEmptyBorder(20, 40, 20, 40));
-        JTable t = ThemeKits.table(cols, rows);
-        JScrollPane scroll = new JScrollPane(t);
+        JScrollPane scroll = new JScrollPane(table);
         scroll.setBorder(BorderFactory.createLineBorder(Theme.LINE));
         panel.add(scroll, BorderLayout.CENTER);
+        if (footer != null) panel.add(footer, BorderLayout.SOUTH);
         return panel;
     }
 }

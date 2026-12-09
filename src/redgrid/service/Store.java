@@ -210,6 +210,24 @@ public final class Store {
         return null;
     }
 
+    /** Lets any administrator close an open request (stale or no longer needed). */
+    public static String adminCloseRequest(BloodRequest req) {
+        if (req.getStatus() != BloodRequest.Status.OPEN)
+            return "This request is already " + req.getStatus().name().toLowerCase() + ".";
+        req.setStatus(BloodRequest.Status.CLOSED);
+        saveRequests();
+        return null;
+    }
+
+    /** Removes a non-admin account from the registry. */
+    public static String removeAccount(User target) {
+        if (target instanceof Admin)
+            return "Administrator accounts cannot be removed.";
+        users.removeIf(u -> u.getId().equals(target.getId()));
+        saveUsers();
+        return null;
+    }
+
     /**
      * Seeds alerts on every OPEN request for a donor who is only now eligible
      * for them — e.g. they opted in, set a location, or finished their rest
