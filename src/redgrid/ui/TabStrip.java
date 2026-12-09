@@ -19,10 +19,10 @@ public final class TabStrip {
      */
     public static JComponent build(String[] labels, JComponent[] pages) {
         JPanel bar = Theme.panel(Theme.BG);
-        bar.setLayout(new FlowLayout(FlowLayout.LEFT, 8, 12));
+        bar.setLayout(new FlowLayout(FlowLayout.LEFT, 6, 6));
         bar.setBorder(BorderFactory.createCompoundBorder(
             BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.LINE),
-            BorderFactory.createEmptyBorder(0, 40, 12, 40)));
+            BorderFactory.createEmptyBorder(0, 28, 6, 28)));
 
         CardLayout cards = new CardLayout();
         JPanel deck = Theme.panel(Theme.BG);
@@ -32,7 +32,8 @@ public final class TabStrip {
         for (int i = 0; i < labels.length; i++) {
             final int idx = i;
             JButton b = Theme.button(labels[i], i == 0);
-            b.setPreferredSize(new Dimension(170, 42));
+            b.setFont(Theme.sans(Font.PLAIN, 13));
+            b.setPreferredSize(new Dimension(140, 32));
             b.addActionListener(e -> {
                 for (int j = 0; j < buttons.length; j++) applyStyle(buttons[j], j == idx);
                 cards.show(deck, "page" + idx);
@@ -54,11 +55,15 @@ public final class TabStrip {
         if (selected) {
             b.setBackground(Theme.ACCENT);
             b.setForeground(Theme.SURFACE);
-            b.setBorder(BorderFactory.createEmptyBorder(10, 22, 10, 22));
+            b.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Theme.ACCENT, 1, false),
+                BorderFactory.createEmptyBorder(5, 16, 5, 16)));
         } else {
             b.setBackground(Theme.SURFACE);
             b.setForeground(Theme.INK);
-            b.setBorder(new javax.swing.border.LineBorder(Theme.LINE_STRONG, 1, false));
+            b.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Theme.LINE_STRONG, 1, false),
+                BorderFactory.createEmptyBorder(5, 16, 5, 16)));
         }
         b.repaint();
     }
