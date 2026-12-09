@@ -23,7 +23,9 @@ public class Dashboard extends JFrame {
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("MMM d, yyyy");
     private static final DateTimeFormatter FMT_TIME = DateTimeFormatter.ofPattern("MMM d, HH:mm");
 
-    private final Donor me;
+    private final User me;
+    /** Non-null only when this account is a Donor; recipients get no alerts. */
+    private final Donor donor;
     private final JLabel statDonorStatus = Theme.label("", Theme.sans(Font.BOLD, 16), Theme.INK);
     private final JLabel statDonorSubtitle = Theme.label("", Theme.mono(11), Theme.MUTED);
     private final JLabel statAlertCount = Theme.label("0", Theme.display(Font.BOLD, 22), Theme.ACCENT);
@@ -38,9 +40,10 @@ public class Dashboard extends JFrame {
     private final JList<String> myReqList = new JList<>(myRequests);
     private final JList<String> historyList = new JList<>(alertLog);
 
-    public Dashboard(Donor me) {
+    public Dashboard(User me) {
         super("RedGrid — Dashboard");
         this.me = me;
+        this.donor = me instanceof Donor d ? d : null;
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setSize(1020, 700);
         setLocationRelativeTo(null);
@@ -52,25 +55,37 @@ public class Dashboard extends JFrame {
         JPanel root = Theme.panel(Theme.BG);
         root.setLayout(new BorderLayout());
         root.add(ThemeKits.headerBar("Dashboard", me.getName(), me.getId(),
-                () -> { AlertDispatcher.removeObserver(me); dispose(); new LoginFrame(); }), BorderLayout.NORTH);
+                () -> { if (donor != null) AlertDispatcher.removeObserver(donor); dispose(); new LoginFrame(); }), BorderLayout.NORTH);
         root.add(tabs, BorderLayout.CENTER);
         setContentPane(root);
         refreshStatus();
         refreshRequests();
-        Store.syncAlertsFor(me);
+        if (donor != null) Store.syncAlertsFor(donor);
         refreshAlerts();
         setVisible(true);
 
         // in-app alert refresh: dispatcher thread nudges the list while logged in
-        AlertDispatcher.notifyObserver(me, r -> SwingUtilities.invokeLater(this::refreshAlerts));
-        AlertDispatcher.start();
+        if (donor != null) {
+            AlertDispatcher.notifyObserver(donor, r -> SwingUtilities.invokeLater(this::refreshAlerts));
+            AlertDispatcher.start();
+        }
 
         // unregister on close so a disposed dashboard is never refreshed again
         WindowAdapter unregister = new WindowAdapter() {
-            @Override public void windowClosing(WindowEvent e) { AlertDispatcher.removeObserver(me); }
-            @Override public void windowClosed(WindowEvent e)  { AlertDispatcher.removeObserver(me); }
+            @Override public void windowClosing(WindowEvent e) { if (donor != null) AlertDispatcher.removeObserver(donor); }
+            @Override public void windowClosed(WindowEvent e)  { if (donor != null) AlertDispatcher.removeObserver(donor); }
         };
         addWindowListener(unregister);
+    }
+
+    /** Blood group shared by donor and recipient accounts. */
+    private BloodGroup myBloodGroup() {
+        return donor != null ? donor.getBloodGroup() : ((Recipient) me).getBloodGroup();
+    }
+
+    private void setMyBloodGroup(BloodGroup group) {
+        if (donor != null) donor.setBloodGroup(group);
+        else ((Recipient) me).setBloodGroup(group);
     }
 
     // ---------- overview ----------
@@ -142,12 +157,14 @@ public class Dashboard extends JFrame {
         alertsCard.add(Box.createVerticalStrut(12));
         alertsCard.add(alertActionRow);
 
-        body.add(alertsCard);
-        body.add(Box.createVerticalStrut(20));
+        if (donor != null) {
+            body.add(alertsCard);
+            body.add(Box.createVerticalStrut(20));
+        }
 
         // 3. Two Column Section (My Posted Requests + Activity / Cooldown)
         JPanel twoCol = Theme.panel(Theme.BG);
-        twoCol.setLayout(new GridLayout(1, 2, 16, 0));
+        twoCol.setLayout(new GridLayout(1, donor != null ? 2 : 1, 16, 0));
         twoCol.setAlignmentX(Component.LEFT_ALIGNMENT);
         twoCol.setMaximumSize(new Dimension(Integer.MAX_VALUE, 260));
 
@@ -174,7 +191,7 @@ public class Dashboard extends JFrame {
         historyCard.add(histScroll);
 
         twoCol.add(myReqCard);
-        twoCol.add(historyCard);
+        if (donor != null) twoCol.add(historyCard);
 
         body.add(twoCol);
         body.add(Box.createVerticalStrut(20));
@@ -199,31 +216,56 @@ public class Dashboard extends JFrame {
     }
 
     private void refreshStatus() {
-        if (!me.isAvailableAsDonor()) {
-            statDonorStatus.setText(me.getBloodGroup().label() + " · Alerts Disabled");
+        if (donor == null) {
+            statDonorStatus.setText(myBloodGroup().label() + " · Recipient Account");
+            statDonorStatus.setForeground(Theme.INK);
+            statDonorSubtitle.setText("Post blood requests from the Blood Request tab");
+            return;
+        }
+        if (!donor.isAvailableAsDonor()) {
+            statDonorStatus.setText(donor.getBloodGroup().label() + " · Alerts Disabled");
             statDonorStatus.setForeground(Theme.DIM);
             statDonorSubtitle.setText("Enable 'Available as Donor' in Profile tab");
             return;
         }
 
-        if (me.getLocation() == null) {
-            statDonorStatus.setText(me.getBloodGroup().label() + " · Location Needed");
+        if (donor.getLocation() == null) {
+            statDonorStatus.setText(donor.getBloodGroup().label() + " · Location Needed");
             statDonorStatus.setForeground(Theme.ACCENT);
             statDonorSubtitle.setText("Set your district/upazila in Profile tab");
             return;
         }
 
-        if (me.isEligible()) {
-            statDonorStatus.setText(me.getBloodGroup().label() + " · Eligible to Donate");
+        if (donor.isEligible()) {
+            statDonorStatus.setText(donor.getBloodGroup().label() + " · Eligible to Donate");
             statDonorStatus.setForeground(Theme.SUCCESS);
-            statDonorSubtitle.setText(me.getLastDonation() == null
+            statDonorSubtitle.setText(donor.getLastDonation() == null
                 ? "Ready for emergency calls"
-                : "Last donated " + FMT.format(me.getLastDonation()));
+                : "Last donated " + FMT.format(donor.getLastDonation()));
         } else {
-            statDonorStatus.setText(me.getBloodGroup().label() + " · Resting (" + me.daysUntilEligible() + "d left)");
+            statDonorStatus.setText(donor.getBloodGroup().label() + " · Resting (" + donor.daysUntilEligible() + "d left)");
             statDonorStatus.setForeground(Theme.ACCENT);
-            statDonorSubtitle.setText("90-day recovery active · " + me.getDistrict());
+            statDonorSubtitle.setText("90-day recovery active · " + donor.getDistrict());
         }
+    }
+
+    /** Shared by the profile preview and its post-save refresh. */
+    private void updateProfileStatusLabels(JLabel pStatus, JLabel pDonorStatus) {
+        if (donor == null) {
+            pStatus.setText("Account Type:  Recipient (blood requester)");
+            pStatus.setForeground(Theme.INK);
+            pDonorStatus.setText("Donor Alerts:  Recipient accounts do not receive alerts");
+            pDonorStatus.setForeground(Theme.DIM);
+            return;
+        }
+        pStatus.setText("Donation Status:  " + (donor.isEligible()
+            ? "Eligible to Donate"
+            : "Cooldown (" + donor.daysUntilEligible() + " days left)"));
+        pStatus.setForeground(donor.isEligible() ? Theme.SUCCESS : Theme.ACCENT);
+        pDonorStatus.setText(donor.isAvailableAsDonor()
+            ? "Donor Alerts:  Active — you will receive emergency alerts"
+            : "Donor Alerts:  Off — enable in Edit Profile to receive alerts");
+        pDonorStatus.setForeground(donor.isAvailableAsDonor() ? Theme.SUCCESS : Theme.DIM);
     }
 
     private void refreshRequests() {
@@ -339,7 +381,7 @@ public class Dashboard extends JFrame {
         idRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         idRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 56));
 
-        JLabel bloodBadge = Theme.label(me.getBloodGroup().label(), Theme.display(Font.BOLD, 32), Theme.ACCENT);
+        JLabel bloodBadge = Theme.label(myBloodGroup().label(), Theme.display(Font.BOLD, 32), Theme.ACCENT);
         idRow.add(bloodBadge, BorderLayout.WEST);
 
         JPanel nameBox = Theme.panel(Theme.SURFACE);
@@ -360,27 +402,18 @@ public class Dashboard extends JFrame {
         pName.setAlignmentX(Component.LEFT_ALIGNMENT);
         JLabel pPhone = Theme.label("Phone Number:  " + me.getPhone(), Theme.sans(Font.PLAIN, 14), Theme.INK);
         pPhone.setAlignmentX(Component.LEFT_ALIGNMENT);
-        JLabel pBlood = Theme.label("Blood Group:  " + me.getBloodGroup().label(), Theme.sans(Font.PLAIN, 14), Theme.INK);
+        JLabel pBlood = Theme.label("Blood Group:  " + myBloodGroup().label(), Theme.sans(Font.PLAIN, 14), Theme.INK);
         pBlood.setAlignmentX(Component.LEFT_ALIGNMENT);
         JLabel pAddress = Theme.label(
             "Registered Location:  " + (me.getFullAddress() != null ? me.getFullAddress().toString() : "No location set yet"),
             Theme.sans(Font.PLAIN, 14), Theme.INK
         );
         pAddress.setAlignmentX(Component.LEFT_ALIGNMENT);
-        JLabel pStatus = Theme.label(
-            "Donation Status:  " + (me.isEligible() ? "Eligible to Donate" : ("Cooldown (" + me.daysUntilEligible() + " days left)")),
-            Theme.sans(Font.BOLD, 14),
-            me.isEligible() ? Theme.SUCCESS : Theme.ACCENT
-        );
+        final JLabel pStatus = Theme.label("", Theme.sans(Font.BOLD, 14), Theme.INK);
         pStatus.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        // Show whether donor alerts are active
-        String donorStatusText = me.isAvailableAsDonor()
-            ? "Donor Alerts:  Active — you will receive emergency alerts"
-            : "Donor Alerts:  Off — enable in Edit Profile to receive alerts";
-        JLabel pDonorStatus = Theme.label(donorStatusText, Theme.sans(Font.PLAIN, 13),
-            me.isAvailableAsDonor() ? Theme.SUCCESS : Theme.DIM);
+        final JLabel pDonorStatus = Theme.label("", Theme.sans(Font.PLAIN, 13), Theme.DIM);
         pDonorStatus.setAlignmentX(Component.LEFT_ALIGNMENT);
+        updateProfileStatusLabels(pStatus, pDonorStatus);
 
         previewCard.add(pName);
         previewCard.add(Box.createVerticalStrut(10));
@@ -419,21 +452,25 @@ public class Dashboard extends JFrame {
 
         String[] groups = new String[]{"O-", "O+", "A-", "A+", "B-", "B+", "AB-", "AB+"};
         JComboBox<String> bloodCombo = Theme.comboBox(groups);
-        bloodCombo.setSelectedItem(me.getBloodGroup().label());
+        bloodCombo.setSelectedItem(myBloodGroup().label());
 
         ThemeKits.formRow(editCard, "Full Name *", nameField);
         ThemeKits.formRow(editCard, "Phone Number *", phoneField);
         ThemeKits.formRow(editCard, "Blood Group *", bloodCombo);
 
-        // Donor opt-in checkbox
-        JCheckBox donorToggle = new JCheckBox("Available as Donor — receive emergency blood requests near me");
-        donorToggle.setFont(Theme.sans(Font.BOLD, 13));
-        donorToggle.setBackground(Theme.SURFACE);
-        donorToggle.setForeground(Theme.INK);
-        donorToggle.setAlignmentX(Component.LEFT_ALIGNMENT);
-        donorToggle.setSelected(me.isAvailableAsDonor());
-        editCard.add(Box.createVerticalStrut(8));
-        editCard.add(donorToggle);
+        // Donor opt-in checkbox — donors only
+        final JCheckBox donorToggle = donor != null
+            ? new JCheckBox("Available as Donor — receive emergency blood requests near me")
+            : null;
+        if (donorToggle != null) {
+            donorToggle.setFont(Theme.sans(Font.BOLD, 13));
+            donorToggle.setBackground(Theme.SURFACE);
+            donorToggle.setForeground(Theme.INK);
+            donorToggle.setAlignmentX(Component.LEFT_ALIGNMENT);
+            donorToggle.setSelected(donor.isAvailableAsDonor());
+            editCard.add(Box.createVerticalStrut(8));
+            editCard.add(donorToggle);
+        }
 
         editCard.add(Box.createVerticalStrut(6));
         AddressSelectorPanel addressSelector = new AddressSelectorPanel(false);
@@ -463,8 +500,8 @@ public class Dashboard extends JFrame {
         editBtn.addActionListener(e -> {
             nameField.setText(me.getName());
             phoneField.setText(me.getPhone());
-            bloodCombo.setSelectedItem(me.getBloodGroup().label());
-            donorToggle.setSelected(me.isAvailableAsDonor());
+            bloodCombo.setSelectedItem(myBloodGroup().label());
+            if (donorToggle != null) donorToggle.setSelected(donor.isAvailableAsDonor());
             cardLayout.show(container, "edit");
         });
 
@@ -487,8 +524,8 @@ public class Dashboard extends JFrame {
             BloodGroup newBg = BloodGroup.fromLabel((String) bloodCombo.getSelectedItem());
             me.setName(newName);
             me.setPhone(newPhone);
-            me.setBloodGroup(newBg);
-            me.setAvailableAsDonor(donorToggle.isSelected());
+            setMyBloodGroup(newBg);
+            if (donorToggle != null) donor.setAvailableAsDonor(donorToggle.isSelected());
 
             redgrid.model.location.Address addr = addressSelector.getSelectedAddress();
             if (addr != null && !addr.getDistrict().isEmpty()) {
@@ -501,22 +538,19 @@ public class Dashboard extends JFrame {
             }
 
             Store.saveUsers();
-            Store.syncAlertsFor(me);
+            if (donor != null) Store.syncAlertsFor(donor);
             refreshStatus();
             refreshAlerts();
 
             // Update preview labels
             nameLabel.setText(me.getName());
             metaLabel.setText("ID: " + me.getId() + "  ·  " + me.getRole());
-            bloodBadge.setText(me.getBloodGroup().label());
+            bloodBadge.setText(myBloodGroup().label());
             pName.setText("Full Name:  " + me.getName());
             pPhone.setText("Phone Number:  " + me.getPhone());
-            pBlood.setText("Blood Group:  " + me.getBloodGroup().label());
+            pBlood.setText("Blood Group:  " + myBloodGroup().label());
             pAddress.setText("Registered Location:  " + (me.getFullAddress() != null ? me.getFullAddress().toString() : "No location set yet"));
-            pDonorStatus.setText(me.isAvailableAsDonor()
-                ? "Donor Alerts:  Active — you will receive emergency alerts"
-                : "Donor Alerts:  Off — enable in Edit Profile to receive alerts");
-            pDonorStatus.setForeground(me.isAvailableAsDonor() ? Theme.SUCCESS : Theme.DIM);
+            updateProfileStatusLabels(pStatus, pDonorStatus);
 
             ThemeKits.info(this, "Profile updated successfully!");
             cardLayout.show(container, "preview");
@@ -549,14 +583,18 @@ public class Dashboard extends JFrame {
     public void refreshAlerts() {
         pendingModel.clear();
         pendingById.clear();
+        if (donor == null) {
+            statAlertCount.setText("0");
+            return;
+        }
         int alertCount = 0;
         for (BloodRequest req : Store.getRequests()) {
             if (req.getStatus() != BloodRequest.Status.OPEN) continue;
-            if (req.responseOf(me.getId()) != BloodRequest.Response.PENDING) continue;
-            if (!me.isAvailableAsDonor() || !me.isEligible()) continue;
-            if (!MatchingEngine.evaluateABO_Rh(me.getBloodGroup(), req.getBloodGroup())) continue;
-            if (me.getLocation() == null || req.getLocation() == null) continue;
-            double km = MatchingEngine.distanceKm(me, req);
+            if (req.responseOf(donor.getId()) != BloodRequest.Response.PENDING) continue;
+            if (!donor.isAvailableAsDonor() || !donor.isEligible()) continue;
+            if (!MatchingEngine.evaluateABO_Rh(donor.getBloodGroup(), req.getBloodGroup())) continue;
+            if (donor.getLocation() == null || req.getLocation() == null) continue;
+            double km = MatchingEngine.distanceKm(donor, req);
             if (km > MatchingEngine.ALERT_RADIUS_KM) continue;
             pendingById.put(req.getId(), req);
             alertCount++;
@@ -571,19 +609,20 @@ public class Dashboard extends JFrame {
     }
 
     private void actOnSelected(boolean accept) {
+        if (donor == null) return;
         String id = pendingList.getSelectedValue();
         if (id == null) { ThemeKits.error(this, "Select an alert from the list first."); return; }
         BloodRequest req = pendingById.get(id.split("  ")[0]);
         if (req == null) return;
         if (!accept) return;
-        String err = Store.setResponse(req, me, BloodRequest.Response.ACCEPTED);
+        String err = Store.setResponse(req, donor, BloodRequest.Response.ACCEPTED);
         if (err != null) {
             ThemeKits.error(this, err);
             refreshAlerts();
             refreshStatus();
             return;
         }
-        double km = MatchingEngine.distanceKm(me, req);
+        double km = MatchingEngine.distanceKm(donor, req);
         alertLog.add(0, String.format("ACCEPTED   %s  %s x%d  %s (%.1f km)",
             req.getId(), req.getBloodGroup(), req.getBags(), req.getHospital(), km));
         refreshAlerts();

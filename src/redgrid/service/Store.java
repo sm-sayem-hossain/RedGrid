@@ -108,13 +108,17 @@ public final class Store {
         return phone != null && PHONE.matcher(phone).matches();
     }
 
-    /** Registers a member account (no location yet — set from the profile map). */
-    public static String registerUser(String name, String phone, String password, BloodGroup group) {
+    /** Registers a donor or recipient account (no location yet — set from the profile). */
+    public static String registerUser(String name, String phone, String password,
+                                      BloodGroup group, User.Role role) {
         String err = validate(name, phone, password);
         if (err != null) return err;
         if (phoneTaken(phone)) return "This phone number is already registered.";
-        Donor d = new Donor(nextId("U"), name.trim(), phone, password, "—", group);
-        users.add(d);
+        String id = nextId("U");
+        User account = role == User.Role.RECIPIENT
+                ? new Recipient(id, name.trim(), phone, password, "—", group)
+                : new Donor(id, name.trim(), phone, password, "—", group);
+        users.add(account);
         saveUsers();
         return null;
     }

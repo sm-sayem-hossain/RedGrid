@@ -116,20 +116,23 @@ public class LoginFrame extends JFrame {
     /** Minimal sign-up: name, phone, password, blood group — then straight in. */
     private void showRegisterDialog() {
         JDialog d = new JDialog(this, "Register — RedGrid", true);
-        d.setSize(430, 470);
+        d.setSize(430, 540);
         d.setLocationRelativeTo(this);
 
         JTextField name = Theme.textField();
         JTextField phone = Theme.textField();
         JPasswordField pass = Theme.passwordField();
         JComboBox<String> group = Theme.comboBox(GROUPS);
+        JComboBox<String> roleBox = Theme.comboBox(new String[]{"Donor", "Recipient"});
         JButton create = Theme.button("Create account", true);
         JButton cancel = Theme.button("Cancel", false);
 
         create.addActionListener(e -> {
             BloodGroup bg = BloodGroup.fromLabel((String) group.getSelectedItem());
+            User.Role role = "Recipient".equals(roleBox.getSelectedItem())
+                    ? User.Role.RECIPIENT : User.Role.DONOR;
             String err = Store.registerUser(name.getText(), phone.getText().trim(),
-                    new String(pass.getPassword()), bg);
+                    new String(pass.getPassword()), bg, role);
             if (err != null) { ThemeKits.error(d, err); return; }
             User u = Store.verifyCredentials(phone.getText().trim(),
                     new String(pass.getPassword()));
@@ -147,6 +150,7 @@ public class LoginFrame extends JFrame {
         ThemeKits.formRow(body, "Full name", name);
         ThemeKits.formRow(body, "Phone (01XXXXXXXXX)", phone);
         ThemeKits.formRow(body, "Password", pass);
+        ThemeKits.formRow(body, "Account type", roleBox);
         ThemeKits.formRow(body, "Blood group", group);
         body.add(Box.createVerticalStrut(4));
         body.add(ThemeKits.row(create, cancel));
@@ -156,9 +160,10 @@ public class LoginFrame extends JFrame {
     }
 
     private void openConsole(User u) {
-        switch (u.getRole()) {
-            case ADMIN -> new AdminConsole((Admin) u);
-            default -> new Dashboard((Donor) u); // dashboard wires its own alert observer
+        if (u instanceof Admin admin) {
+            new AdminConsole(admin);
+        } else {
+            new Dashboard(u); // donor or recipient — the dashboard adapts by role
         }
     }
 }
