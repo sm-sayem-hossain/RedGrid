@@ -1,11 +1,14 @@
 package redgrid.ui;
 
 import redgrid.model.*;
+import redgrid.service.AlertDispatcher;
 import redgrid.service.MatchingEngine;
 import redgrid.service.Store;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -49,7 +52,7 @@ public class Dashboard extends JFrame {
         JPanel root = Theme.panel(Theme.BG);
         root.setLayout(new BorderLayout());
         root.add(ThemeKits.headerBar("Dashboard", me.getName(), me.getId(),
-                () -> { dispose(); new LoginFrame(); }), BorderLayout.NORTH);
+                () -> { AlertDispatcher.removeObserver(me); dispose(); new LoginFrame(); }), BorderLayout.NORTH);
         root.add(tabs, BorderLayout.CENTER);
         setContentPane(root);
         refreshStatus();
@@ -59,8 +62,15 @@ public class Dashboard extends JFrame {
         setVisible(true);
 
         // in-app alert refresh: dispatcher thread nudges the list while logged in
-        redgrid.service.AlertDispatcher.notifyObserver(me, r -> SwingUtilities.invokeLater(this::refreshAlerts));
-        redgrid.service.AlertDispatcher.start();
+        AlertDispatcher.notifyObserver(me, r -> SwingUtilities.invokeLater(this::refreshAlerts));
+        AlertDispatcher.start();
+
+        // unregister on close so a disposed dashboard is never refreshed again
+        WindowAdapter unregister = new WindowAdapter() {
+            @Override public void windowClosing(WindowEvent e) { AlertDispatcher.removeObserver(me); }
+            @Override public void windowClosed(WindowEvent e)  { AlertDispatcher.removeObserver(me); }
+        };
+        addWindowListener(unregister);
     }
 
     // ---------- overview ----------
