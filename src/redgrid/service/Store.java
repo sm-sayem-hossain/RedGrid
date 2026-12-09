@@ -42,15 +42,23 @@ public final class Store {
     }
 
     private static void bumpCounters() {
-        for (User u : users) {
-            if (u.getId().startsWith("D-")) nextUserId = Math.max(nextUserId, Integer.parseInt(u.getId().substring(2)) + 1);
+        nextUserId = maxSequence(users.stream().map(User::getId).toList(), "U-") + 1;
+        nextRequestId = maxSequence(requests.stream().map(BloodRequest::getId).toList(), "RQ-") + 1;
+        nextRecordId = maxSequence(records.stream().map(DonationRecord::getId).toList(), "DN-") + 1;
+    }
+
+    /** Highest numeric suffix among ids that start with {@code prefix} (0 when none). */
+    private static int maxSequence(List<String> ids, String prefix) {
+        int max = 0;
+        for (String id : ids) {
+            if (id == null || !id.startsWith(prefix)) continue;
+            try {
+                max = Math.max(max, Integer.parseInt(id.substring(prefix.length())));
+            } catch (NumberFormatException ignored) {
+                // malformed id — just skip it rather than crash the loader
+            }
         }
-        for (BloodRequest r : requests) {
-            nextRequestId = Math.max(nextRequestId, Integer.parseInt(r.getId().substring(2)) + 1);
-        }
-        for (DonationRecord d : records) {
-            nextRecordId = Math.max(nextRecordId, Integer.parseInt(d.getId().substring(2)) + 1);
-        }
+        return max;
     }
 
     /** Built-in administrator so the admin console is reachable on first run. */
