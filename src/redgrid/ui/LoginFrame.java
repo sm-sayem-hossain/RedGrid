@@ -16,7 +16,7 @@ public class LoginFrame extends JFrame {
     private static final String[] GROUPS = {"O-", "O+", "A-", "A+", "B-", "B+", "AB-", "AB+"};
 
     public LoginFrame() {
-        super("RedGrid — Real-Time Blood Donor Network");
+        super("");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setSize(980, 640);
         setMinimumSize(new Dimension(920, 620));
