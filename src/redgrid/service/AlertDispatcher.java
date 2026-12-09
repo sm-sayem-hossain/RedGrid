@@ -3,8 +3,8 @@ package redgrid.service;
 import redgrid.model.*;
 
 import javax.swing.SwingUtilities;
-import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 /**
@@ -17,7 +17,7 @@ public final class AlertDispatcher {
     private static final long POLL_MS = 4000;
 
     /** donorId -> handler that shows the accept/decline dialog for a request */
-    private static final Map<String, Consumer<BloodRequest>> observers = new HashMap<>();
+    private static final Map<String, Consumer<BloodRequest>> observers = new ConcurrentHashMap<>();
 
     private static Thread worker;
 
@@ -56,7 +56,7 @@ public final class AlertDispatcher {
     private static void broadcastTask() {
         for (BloodRequest req : Store.getRequests()) {
             if (req.getStatus() != BloodRequest.Status.OPEN) continue;
-            for (Map.Entry<String, BloodRequest.Response> e : req.getResponses().entrySet()) {
+            for (Map.Entry<String, BloodRequest.Response> e : req.responsesSnapshot().entrySet()) {
                 if (e.getValue() != BloodRequest.Response.PENDING) continue;
                 Consumer<BloodRequest> handler = observers.get(e.getKey());
                 if (handler != null) {

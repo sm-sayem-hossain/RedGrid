@@ -67,18 +67,35 @@ public class BloodRequest implements Serializable {
 
     public void setStatus(Status s)  { this.status = s; }
 
-    public Map<String, Response> getResponses() { return responses; }
-
     /** Seeds an alert for a matched donor; donors already on the list are untouched. */
-    public void addAlertedDonor(String donorId) {
+    public synchronized void addAlertedDonor(String donorId) {
         responses.putIfAbsent(donorId, Response.PENDING);
     }
 
-    public Response responseOf(String donorId) {
+    public synchronized Response responseOf(String donorId) {
         return responses.getOrDefault(donorId, Response.PENDING);
     }
 
-    public int acceptedCount() {
+    /** True when this donor is already tracked on the request (any response state). */
+    public synchronized boolean hasAlert(String donorId) {
+        return responses.containsKey(donorId);
+    }
+
+    /** Records a donor's decision. All response access is synchronized. */
+    public synchronized void recordResponse(String donorId, Response response) {
+        responses.put(donorId, response);
+    }
+
+    /** Copy of the donor -> response map, safe to iterate off the EDT. */
+    public synchronized Map<String, Response> responsesSnapshot() {
+        return new LinkedHashMap<>(responses);
+    }
+
+    public synchronized int alertedCount() {
+        return responses.size();
+    }
+
+    public synchronized int acceptedCount() {
         return (int) responses.values().stream().filter(r -> r == Response.ACCEPTED).count();
     }
 

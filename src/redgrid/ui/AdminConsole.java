@@ -58,7 +58,7 @@ public class AdminConsole extends JFrame {
                     String.valueOf(r.getBags()), r.getHospital(), r.getDistrict(),
                     r.isUrgent() ? "YES" : "no",
                     r.acceptedCount() + "/" + r.getBags(),
-                    String.valueOf(r.getResponses().size()),
+                    String.valueOf(r.alertedCount()),
                     r.getStatus().name()});
         }
         return wrap(cols, rows.toArray(new String[0][]));

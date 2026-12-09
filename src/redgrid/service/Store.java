@@ -5,6 +5,7 @@ import redgrid.persistence.FilePersistenceManager;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Pattern;
 
 /**
@@ -13,9 +14,11 @@ import java.util.regex.Pattern;
  */
 public final class Store {
 
-    private static final List<User> users = new ArrayList<>();
-    private static final List<BloodRequest> requests = new ArrayList<>();
-    private static final List<DonationRecord> records = new ArrayList<>();
+    // Copy-on-write lists: the alert dispatcher thread reads them while the
+    // EDT adds users/requests, so iteration must never throw CME.
+    private static final List<User> users = new CopyOnWriteArrayList<>();
+    private static final List<BloodRequest> requests = new CopyOnWriteArrayList<>();
+    private static final List<DonationRecord> records = new CopyOnWriteArrayList<>();
 
     private static int nextUserId = 1;
     private static int nextRequestId = 1;
@@ -202,7 +205,7 @@ public final class Store {
             if (!MatchingEngine.evaluateABO_Rh(donor.getBloodGroup(), req.getBloodGroup())) continue;
             if (!donor.isEligible()) continue;
             if (donor.getLocation().distanceKm(req.getLocation()) > MatchingEngine.ALERT_RADIUS_KM) continue;
-            if (!req.getResponses().containsKey(donor.getId())) {
+            if (!req.hasAlert(donor.getId())) {
                 req.addAlertedDonor(donor.getId());
                 changed = true;
             }
@@ -219,7 +222,7 @@ public final class Store {
         if (resp == BloodRequest.Response.ACCEPTED) {
             String err = validateAcceptance(req, donor);
             if (err != null) return err;
-            req.getResponses().put(donor.getId(), BloodRequest.Response.ACCEPTED);
+            req.recordResponse(donor.getId(), BloodRequest.Response.ACCEPTED);
             donor.recordDonationToday();
             records.add(new DonationRecord(nextRecordId(), donor, req));
             if (req.acceptedCount() >= req.getBags()) req.setStatus(BloodRequest.Status.FULFILLED);
@@ -228,7 +231,7 @@ public final class Store {
             saveRequests();
             return null;
         }
-        req.getResponses().put(donor.getId(), resp);
+        req.recordResponse(donor.getId(), resp);
         saveRequests();
         return null;
     }

@@ -285,7 +285,7 @@ public class Dashboard extends JFrame {
             GeoPoint geo = (d != null && d.getLat() != 0) ? new GeoPoint(d.getLat(), d.getLon()) : me.getLocation();
 
             BloodRequest req = Store.createRequest(me, bg, n, addr, geo, urgent.isSelected());
-            int matched = req.getResponses().size();
+            int matched = req.alertedCount();
             ThemeKits.info(this, "Request " + req.getId() + " broadcasted successfully!\nAlerted "
                     + matched + " eligible donor" + (matched == 1 ? "" : "s")
                     + " in " + addr.getDistrict() + ".");
