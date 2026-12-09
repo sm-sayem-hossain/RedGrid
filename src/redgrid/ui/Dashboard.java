@@ -52,14 +52,19 @@ public class Dashboard extends JFrame {
         setMinimumSize(new Dimension(1000, 620));
         setLocationRelativeTo(null);
 
+        Runnable logout = () -> {
+            if (donor != null) AlertDispatcher.removeObserver(donor);
+            dispose();
+            new LoginFrame();
+        };
         JComponent tabs = TabStrip.build(
             new String[]{"Overview", "Blood Request", "Profile"},
-            new JComponent[]{overviewTab(), requestTab(), profileTab()});
+            new JComponent[]{overviewTab(), requestTab(), profileTab()},
+            ThemeKits.brandTitle("Dashboard"),
+            ThemeKits.userArea(me.getName(), me.getId(), logout));
 
         JPanel root = Theme.panel(Theme.BG);
         root.setLayout(new BorderLayout());
-        root.add(ThemeKits.headerBar("Dashboard", me.getName(), me.getId(),
-                () -> { if (donor != null) AlertDispatcher.removeObserver(donor); dispose(); new LoginFrame(); }), BorderLayout.NORTH);
         root.add(tabs, BorderLayout.CENTER);
         setContentPane(root);
         installDeselectOnBlank(root);

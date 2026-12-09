@@ -23,12 +23,12 @@ public class AdminConsole extends JFrame {
 
         JPanel root = Theme.panel(Theme.BG);
         root.setLayout(new BorderLayout());
-        root.add(ThemeKits.headerBar("Admin console", me.getName(), me.getId(),
-                () -> { dispose(); new LoginFrame(); }), BorderLayout.NORTH);
 
         JComponent tabs = TabStrip.build(
             new String[]{"User registry", "Emergency requests", "Donation log"},
-            new JComponent[]{registryAudit(), requestMonitor(), donationLog()});
+            new JComponent[]{registryAudit(), requestMonitor(), donationLog()},
+            ThemeKits.brandTitle("Admin console"),
+            ThemeKits.userArea(me.getName(), me.getId(), () -> { dispose(); new LoginFrame(); }));
 
         root.add(tabs, BorderLayout.CENTER);
         setContentPane(root);

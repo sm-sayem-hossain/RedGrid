@@ -34,44 +34,40 @@ final class ThemeKits {
         return p;
     }
 
-    /** Compact top bar: brand + role title on the left, user meta + logout on the right. */
-    static JPanel headerBar(String roleTitle, String userName, String userId, Runnable onLogout) {
-        JPanel bar = Theme.panel(Theme.SURFACE);
-        bar.setLayout(new BorderLayout());
-        bar.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.LINE),
-            BorderFactory.createEmptyBorder(9, 28, 9, 28)));
-
+    /** Brand + page title for the left side of the merged navbar. */
+    static JPanel brandTitle(String roleTitle) {
         JPanel left = Theme.panel(Theme.SURFACE);
         left.setLayout(new BoxLayout(left, BoxLayout.X_AXIS));
         JLabel brand = Theme.label("RedGrid", Theme.sans(Font.BOLD, 15), Theme.ACCENT);
         JLabel sep = Theme.label("/", Theme.sans(Font.PLAIN, 15), Theme.DIM);
-        JLabel title = Theme.label(roleTitle, Theme.sans(Font.BOLD, 17), Theme.INK);
+        JLabel title = Theme.label(roleTitle, Theme.sans(Font.BOLD, 18), Theme.INK);
         for (JLabel l : new JLabel[]{brand, sep, title}) l.setAlignmentY(Component.CENTER_ALIGNMENT);
         left.add(brand);
-        left.add(Box.createHorizontalStrut(8));
+        left.add(Box.createHorizontalStrut(10));
         left.add(sep);
-        left.add(Box.createHorizontalStrut(8));
+        left.add(Box.createHorizontalStrut(10));
         left.add(title);
-        bar.add(left, BorderLayout.WEST);
+        return left;
+    }
 
+    /** User meta + logout for the right side of the merged navbar. */
+    static JPanel userArea(String userName, String userId, Runnable onLogout) {
         JPanel right = Theme.panel(Theme.SURFACE);
         right.setLayout(new BoxLayout(right, BoxLayout.X_AXIS));
         JLabel meta = Theme.label(userName + " · " + userId, Theme.mono(11), Theme.DIM);
         meta.setAlignmentY(Component.CENTER_ALIGNMENT);
         right.add(meta);
-        right.add(Box.createHorizontalStrut(12));
+        right.add(Box.createHorizontalStrut(14));
         JButton out = Theme.button("Log out", false);
         out.setFont(Theme.sans(Font.PLAIN, 12));
-        out.setPreferredSize(new Dimension(86, 30));
+        out.setPreferredSize(new Dimension(90, 32));
         out.setAlignmentY(Component.CENTER_ALIGNMENT);
         out.setBorder(BorderFactory.createCompoundBorder(
             BorderFactory.createLineBorder(Theme.LINE_STRONG, 1, false),
-            BorderFactory.createEmptyBorder(5, 14, 5, 14)));
+            BorderFactory.createEmptyBorder(6, 16, 6, 16)));
         out.addActionListener(e -> onLogout.run());
         right.add(out);
-        bar.add(right, BorderLayout.EAST);
-        return bar;
+        return right;
     }
 
     /** Deck-styled card: surface, hairline border, kicker header. */
