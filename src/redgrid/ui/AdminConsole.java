@@ -139,6 +139,7 @@ public class AdminConsole extends JFrame {
         panel.setLayout(new BorderLayout());
         panel.setBorder(BorderFactory.createEmptyBorder(20, 40, 20, 40));
         JScrollPane scroll = new JScrollPane(table);
+        Theme.hideVerticalScroll(scroll);
         scroll.setBorder(BorderFactory.createLineBorder(Theme.LINE));
         panel.add(scroll, BorderLayout.CENTER);
         if (footer != null) panel.add(footer, BorderLayout.SOUTH);

@@ -141,6 +141,12 @@ public final class Theme {
         return b;
     }
 
+    /** Hides a vertical scrollbar from view while keeping wheel scrolling. */
+    public static void hideVerticalScroll(JScrollPane scroll) {
+        scroll.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER);
+        scroll.getVerticalScrollBar().setPreferredSize(new Dimension(0, 0));
+    }
+
     public static void styleTable(JTable t) {
         t.setFont(SANS);
         t.setForeground(INK);

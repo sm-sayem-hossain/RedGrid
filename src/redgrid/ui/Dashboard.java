@@ -139,6 +139,7 @@ public class Dashboard extends JFrame {
         pendingList.setForeground(Theme.INK);
         pendingList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         JScrollPane scrollAlerts = new JScrollPane(pendingList);
+        Theme.hideVerticalScroll(scrollAlerts);
         scrollAlerts.setPreferredSize(new Dimension(760, 115));
         scrollAlerts.setMaximumSize(new Dimension(Integer.MAX_VALUE, 130));
         scrollAlerts.setBorder(BorderFactory.createLineBorder(Theme.LINE));
@@ -179,6 +180,7 @@ public class Dashboard extends JFrame {
         myReqList.setBackground(Theme.SURFACE);
         myReqList.setForeground(Theme.INK);
         JScrollPane myReqScroll = new JScrollPane(myReqList);
+        Theme.hideVerticalScroll(myReqScroll);
         myReqScroll.setPreferredSize(new Dimension(360, 140));
         myReqScroll.setBorder(BorderFactory.createLineBorder(Theme.LINE));
         forwardMouseWheel(myReqScroll);
@@ -194,6 +196,7 @@ public class Dashboard extends JFrame {
         historyList.setBackground(Theme.SURFACE);
         historyList.setForeground(Theme.INK);
         JScrollPane histScroll = new JScrollPane(historyList);
+        Theme.hideVerticalScroll(histScroll);
         histScroll.setPreferredSize(new Dimension(360, 140));
         histScroll.setBorder(BorderFactory.createLineBorder(Theme.LINE));
         forwardMouseWheel(histScroll);
@@ -599,7 +602,7 @@ public class Dashboard extends JFrame {
         scroll.getViewport().setBackground(Theme.BG);
         scroll.getVerticalScrollBar().setUnitIncrement(24);
         scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
+        Theme.hideVerticalScroll(scroll);
 
         JPanel wrap = Theme.panel(Theme.BG);
         wrap.setLayout(new BorderLayout());
