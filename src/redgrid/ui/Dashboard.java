@@ -151,6 +151,10 @@ public class Dashboard extends JFrame {
         acceptBtn.setPreferredSize(new Dimension(200, 38));
         acceptBtn.addActionListener(e -> actOnSelected(true));
         alertActionRow.add(acceptBtn);
+        JButton declineBtn = Theme.button("Decline", false);
+        declineBtn.setPreferredSize(new Dimension(110, 38));
+        declineBtn.addActionListener(e -> actOnSelected(false));
+        alertActionRow.add(declineBtn);
         JLabel alertHelp = Theme.label("Select a request above to respond as a donor.", Theme.sans(Font.PLAIN, 12), Theme.MUTED);
         alertActionRow.add(alertHelp);
 
@@ -636,7 +640,24 @@ public class Dashboard extends JFrame {
         if (id == null) { ThemeKits.error(this, "Select an alert from the list first."); return; }
         BloodRequest req = pendingById.get(id.split("  ")[0]);
         if (req == null) return;
-        if (!accept) return;
+
+        if (!accept) {
+            String err = Store.setResponse(req, donor, BloodRequest.Response.DECLINED);
+            if (err != null) { ThemeKits.error(this, err); return; }
+            alertLog.add(0, String.format("DECLINED   %s  %s x%d  %s",
+                req.getId(), req.getBloodGroup(), req.getBags(), req.getHospital()));
+            refreshAlerts();
+            ThemeKits.info(this, "Alert declined — you won't be prompted for this request again.");
+            return;
+        }
+
+        int confirm = JOptionPane.showConfirmDialog(this,
+            "Confirm donating " + req.getBags() + " bag(s) of " + req.getBloodGroup()
+                + " at " + req.getHospital() + ", " + req.getDistrict() + ".\n"
+                + "This logs the donation and starts your 90-day rest period.",
+            "Confirm donation", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (confirm != JOptionPane.YES_OPTION) return;
+
         String err = Store.setResponse(req, donor, BloodRequest.Response.ACCEPTED);
         if (err != null) {
             ThemeKits.error(this, err);
