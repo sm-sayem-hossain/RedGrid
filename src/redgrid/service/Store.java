@@ -186,16 +186,43 @@ public final class Store {
         return req;
     }
 
-    /** Registers a donor's accept/decline decision; a fulfilled request closes. */
-    public static void setResponse(BloodRequest req, Donor donor, BloodRequest.Response resp) {
-        req.getResponses().put(donor.getId(), resp);
+    /**
+     * Registers a donor's accept/decline decision. Returns a human-readable
+     * error when the acceptance is not allowed (request closed, donor resting,
+     * opted out, incompatible or already enough donors), or {@code null} on success.
+     */
+    public static String setResponse(BloodRequest req, Donor donor, BloodRequest.Response resp) {
         if (resp == BloodRequest.Response.ACCEPTED) {
+            String err = validateAcceptance(req, donor);
+            if (err != null) return err;
+            req.getResponses().put(donor.getId(), BloodRequest.Response.ACCEPTED);
             donor.recordDonationToday();
             records.add(new DonationRecord(nextRecordId(), donor, req));
             if (req.acceptedCount() >= req.getBags()) req.setStatus(BloodRequest.Status.FULFILLED);
             saveRecords();
             saveUsers();
+            saveRequests();
+            return null;
         }
+        req.getResponses().put(donor.getId(), resp);
         saveRequests();
+        return null;
+    }
+
+    /** Guards every rule the UI relies on so an accept can never bypass them. */
+    private static String validateAcceptance(BloodRequest req, Donor donor) {
+        if (req.getStatus() != BloodRequest.Status.OPEN)
+            return "This request is no longer accepting donors.";
+        if (req.responseOf(donor.getId()) == BloodRequest.Response.ACCEPTED)
+            return "You have already accepted this request.";
+        if (!donor.isAvailableAsDonor())
+            return "Enable 'Available as Donor' in your profile before accepting.";
+        if (!donor.isEligible())
+            return "You are resting (" + donor.daysUntilEligible() + " days left) and cannot donate yet.";
+        if (!MatchingEngine.evaluateABO_Rh(donor.getBloodGroup(), req.getBloodGroup()))
+            return "Your blood group is not compatible with this request.";
+        if (req.acceptedCount() >= req.getBags())
+            return "This request already has enough donors.";
+        return null;
     }
 }

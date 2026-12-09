@@ -561,8 +561,14 @@ public class Dashboard extends JFrame {
         BloodRequest req = pendingById.get(id.split("  ")[0]);
         if (req == null) return;
         if (!accept) return;
+        String err = Store.setResponse(req, me, BloodRequest.Response.ACCEPTED);
+        if (err != null) {
+            ThemeKits.error(this, err);
+            refreshAlerts();
+            refreshStatus();
+            return;
+        }
         double km = MatchingEngine.distanceKm(me, req);
-        Store.setResponse(req, me, BloodRequest.Response.ACCEPTED);
         alertLog.add(0, String.format("ACCEPTED   %s  %s x%d  %s (%.1f km)",
             req.getId(), req.getBloodGroup(), req.getBags(), req.getHospital(), km));
         refreshAlerts();
