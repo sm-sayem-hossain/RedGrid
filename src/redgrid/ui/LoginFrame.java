@@ -19,6 +19,7 @@ public class LoginFrame extends JFrame {
         super("RedGrid — Real-Time Blood Donor Network");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setSize(980, 640);
+        setMinimumSize(new Dimension(920, 620));
         setLocationRelativeTo(null);
 
         setContentPane(buildHero());

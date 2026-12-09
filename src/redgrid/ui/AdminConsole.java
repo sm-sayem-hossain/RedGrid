@@ -18,6 +18,7 @@ public class AdminConsole extends JFrame {
         super("RedGrid — Admin Console");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setSize(1000, 680);
+        setMinimumSize(new Dimension(880, 600));
         setLocationRelativeTo(null);
 
         JPanel root = Theme.panel(Theme.BG);

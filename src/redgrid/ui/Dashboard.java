@@ -47,6 +47,7 @@ public class Dashboard extends JFrame {
         this.donor = me instanceof Donor d ? d : null;
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setSize(1020, 700);
+        setMinimumSize(new Dimension(1000, 620));
         setLocationRelativeTo(null);
 
         JComponent tabs = TabStrip.build(
@@ -120,7 +121,7 @@ public class Dashboard extends JFrame {
 
         JPanel donorCard = createMetricCard("DONOR PROFILE", statDonorStatus, statDonorSubtitle);
         JPanel alertCountCard = createMetricCard("ACTIVE ALERTS NEAR YOU", statAlertCount,
-                Theme.label("Within 25 km compatible radius", Theme.mono(11), Theme.MUTED));
+                Theme.label("Within 25 km of you", Theme.mono(11), Theme.MUTED));
         JPanel reqCountCard = createMetricCard("MY BLOOD REQUESTS", statReqCount, statReqSubtitle);
 
         statsGrid.add(donorCard);
@@ -148,8 +149,8 @@ public class Dashboard extends JFrame {
         JPanel alertActionRow = Theme.panel(Theme.SURFACE);
         alertActionRow.setLayout(new FlowLayout(FlowLayout.LEFT, 12, 0));
         alertActionRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        JButton acceptBtn = Theme.button("Accept Selected Request", true);
-        acceptBtn.setPreferredSize(new Dimension(200, 38));
+        JButton acceptBtn = Theme.button("Accept Selected", true);
+        acceptBtn.setPreferredSize(new Dimension(160, 38));
         acceptBtn.addActionListener(e -> actOnSelected(true));
         alertActionRow.add(acceptBtn);
         JButton declineBtn = Theme.button("Decline", false);
@@ -237,14 +238,14 @@ public class Dashboard extends JFrame {
         if (!donor.isAvailableAsDonor()) {
             statDonorStatus.setText(donor.getBloodGroup().label() + " · Alerts Disabled");
             statDonorStatus.setForeground(Theme.DIM);
-            statDonorSubtitle.setText("Enable 'Available as Donor' in Profile tab");
+            statDonorSubtitle.setText("Enable donor alerts in Profile");
             return;
         }
 
         if (donor.getLocation() == null) {
             statDonorStatus.setText(donor.getBloodGroup().label() + " · Location Needed");
             statDonorStatus.setForeground(Theme.ACCENT);
-            statDonorSubtitle.setText("Set your district/upazila in Profile tab");
+            statDonorSubtitle.setText("Set your location in Profile");
             return;
         }
 
@@ -297,7 +298,7 @@ public class Dashboard extends JFrame {
         if (myRequests.isEmpty()) {
             myRequests.addElement("No requests posted by you.");
             statReqCount.setText("0");
-            statReqSubtitle.setText("All requests fulfilled or none posted");
+            statReqSubtitle.setText("No open requests");
         } else {
             statReqCount.setText(String.valueOf(openCount));
             statReqSubtitle.setText(openCount + " open request(s)");
@@ -597,7 +598,11 @@ public class Dashboard extends JFrame {
     }
 
     private JPanel wrapTab(JComponent inner) {
-        JScrollPane scroll = new JScrollPane(inner);
+        JScrollPane scroll = new JScrollPane();
+        ScrollablePanel view = new ScrollablePanel(new BorderLayout());
+        view.setBackground(Theme.BG);
+        view.add(inner, BorderLayout.CENTER);
+        scroll.setViewportView(view);
         scroll.setBorder(BorderFactory.createEmptyBorder());
         scroll.getViewport().setBackground(Theme.BG);
         scroll.getVerticalScrollBar().setUnitIncrement(24);
@@ -608,6 +613,21 @@ public class Dashboard extends JFrame {
         wrap.setLayout(new BorderLayout());
         wrap.add(scroll, BorderLayout.CENTER);
         return wrap;
+    }
+
+    /**
+     * Lets the tab content shrink to the viewport width instead of keeping its
+     * wide preferred size (which clipped the right side on small windows) while
+     * still growing tall enough to scroll vertically.
+     */
+    private static final class ScrollablePanel extends JPanel implements Scrollable {
+        ScrollablePanel(LayoutManager layout) { super(layout); }
+
+        @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        @Override public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) { return 24; }
+        @Override public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) { return visibleRect.height; }
+        @Override public boolean getScrollableTracksViewportWidth() { return true; }
+        @Override public boolean getScrollableTracksViewportHeight() { return false; }
     }
 
     // ---------- alerts ----------
