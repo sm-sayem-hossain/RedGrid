@@ -187,6 +187,30 @@ public final class Store {
     }
 
     /**
+     * Seeds alerts on every OPEN request for a donor who is only now eligible
+     * for them — e.g. they opted in, set a location, or finished their rest
+     * period after the request was created. Matching otherwise only runs once,
+     * at request-creation time.
+     */
+    public static void syncAlertsFor(Donor donor) {
+        if (!donor.isAvailableAsDonor() || donor.getLocation() == null) return;
+        boolean changed = false;
+        for (BloodRequest req : requests) {
+            if (req.getStatus() != BloodRequest.Status.OPEN) continue;
+            if (req.getRecipientId().equals(donor.getId())) continue;
+            if (req.getLocation() == null) continue;
+            if (!MatchingEngine.evaluateABO_Rh(donor.getBloodGroup(), req.getBloodGroup())) continue;
+            if (!donor.isEligible()) continue;
+            if (donor.getLocation().distanceKm(req.getLocation()) > MatchingEngine.ALERT_RADIUS_KM) continue;
+            if (!req.getResponses().containsKey(donor.getId())) {
+                req.addAlertedDonor(donor.getId());
+                changed = true;
+            }
+        }
+        if (changed) saveRequests();
+    }
+
+    /**
      * Registers a donor's accept/decline decision. Returns a human-readable
      * error when the acceptance is not allowed (request closed, donor resting,
      * opted out, incompatible or already enough donors), or {@code null} on success.

@@ -54,6 +54,7 @@ public class Dashboard extends JFrame {
         setContentPane(root);
         refreshStatus();
         refreshRequests();
+        Store.syncAlertsFor(me);
         refreshAlerts();
         setVisible(true);
 
@@ -490,7 +491,9 @@ public class Dashboard extends JFrame {
             }
 
             Store.saveUsers();
+            Store.syncAlertsFor(me);
             refreshStatus();
+            refreshAlerts();
 
             // Update preview labels
             nameLabel.setText(me.getName());
@@ -540,9 +543,11 @@ public class Dashboard extends JFrame {
         for (BloodRequest req : Store.getRequests()) {
             if (req.getStatus() != BloodRequest.Status.OPEN) continue;
             if (req.responseOf(me.getId()) != BloodRequest.Response.PENDING) continue;
+            if (!me.isAvailableAsDonor() || !me.isEligible()) continue;
             if (!MatchingEngine.evaluateABO_Rh(me.getBloodGroup(), req.getBloodGroup())) continue;
             if (me.getLocation() == null || req.getLocation() == null) continue;
             double km = MatchingEngine.distanceKm(me, req);
+            if (km > MatchingEngine.ALERT_RADIUS_KM) continue;
             pendingById.put(req.getId(), req);
             alertCount++;
             pendingModel.addElement(String.format("%s  %s%s x%d  %s, %s  ·  %.1f km  ·  %s",
