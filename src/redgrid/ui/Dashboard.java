@@ -7,6 +7,8 @@ import redgrid.service.Store;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.time.format.DateTimeFormatter;
@@ -60,6 +62,7 @@ public class Dashboard extends JFrame {
                 () -> { if (donor != null) AlertDispatcher.removeObserver(donor); dispose(); new LoginFrame(); }), BorderLayout.NORTH);
         root.add(tabs, BorderLayout.CENTER);
         setContentPane(root);
+        installDeselectOnBlank(root);
         refreshStatus();
         refreshRequests();
         if (donor != null) Store.syncAlertsFor(donor);
@@ -138,6 +141,8 @@ public class Dashboard extends JFrame {
         pendingList.setFont(Theme.mono(12));
         pendingList.setBackground(Theme.SURFACE);
         pendingList.setForeground(Theme.INK);
+        pendingList.setSelectionBackground(Theme.ACCENT_SOFT);
+        pendingList.setSelectionForeground(Theme.INK);
         pendingList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         JScrollPane scrollAlerts = new JScrollPane(pendingList);
         Theme.hideVerticalScroll(scrollAlerts);
@@ -180,6 +185,8 @@ public class Dashboard extends JFrame {
         myReqList.setFont(Theme.mono(12));
         myReqList.setBackground(Theme.SURFACE);
         myReqList.setForeground(Theme.INK);
+        myReqList.setSelectionBackground(Theme.ACCENT_SOFT);
+        myReqList.setSelectionForeground(Theme.INK);
         JScrollPane myReqScroll = new JScrollPane(myReqList);
         Theme.hideVerticalScroll(myReqScroll);
         myReqScroll.setPreferredSize(new Dimension(360, 140));
@@ -196,6 +203,8 @@ public class Dashboard extends JFrame {
         historyList.setFont(Theme.mono(12));
         historyList.setBackground(Theme.SURFACE);
         historyList.setForeground(Theme.INK);
+        historyList.setSelectionBackground(Theme.ACCENT_SOFT);
+        historyList.setSelectionForeground(Theme.INK);
         JScrollPane histScroll = new JScrollPane(historyList);
         Theme.hideVerticalScroll(histScroll);
         histScroll.setPreferredSize(new Dimension(360, 140));
@@ -629,6 +638,40 @@ public class Dashboard extends JFrame {
         @Override public boolean getScrollableTracksViewportWidth() { return true; }
         @Override public boolean getScrollableTracksViewportHeight() { return false; }
     }
+
+    // ---------- selection cleanup ----------
+
+    /**
+     * Clears list selection when the user clicks anywhere outside a list, and
+     * also when they click a list's empty area, so a highlighted row never
+     * lingers after the interaction is over.
+     */
+    private void installDeselectOnBlank(Component c) {
+        if (c instanceof JList<?> list) {
+            list.addMouseListener(new MouseAdapter() {
+                @Override public void mousePressed(MouseEvent e) {
+                    int idx = list.locationToIndex(e.getPoint());
+                    Rectangle bounds = idx >= 0 ? list.getCellBounds(idx, idx) : null;
+                    if (bounds == null || !bounds.contains(e.getPoint())) list.clearSelection();
+                }
+            });
+            return;
+        }
+        if (c instanceof AbstractButton || c instanceof JComboBox
+                || c instanceof javax.swing.text.JTextComponent) return;
+        c.addMouseListener(blankClickDeselect);
+        if (c instanceof Container container) {
+            for (Component child : container.getComponents()) installDeselectOnBlank(child);
+        }
+    }
+
+    private final MouseAdapter blankClickDeselect = new MouseAdapter() {
+        @Override public void mousePressed(MouseEvent e) {
+            pendingList.clearSelection();
+            myReqList.clearSelection();
+            historyList.clearSelection();
+        }
+    };
 
     // ---------- alerts ----------
 
