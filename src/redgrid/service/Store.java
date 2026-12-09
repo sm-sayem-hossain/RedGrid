@@ -193,6 +193,17 @@ public final class Store {
         return req;
     }
 
+    /** Lets a recipient close (cancel) their own open request. */
+    public static String closeRequest(BloodRequest req, User byUser) {
+        if (!req.getRecipientId().equals(byUser.getId()))
+            return "You can only close your own requests.";
+        if (req.getStatus() != BloodRequest.Status.OPEN)
+            return "This request is already " + req.getStatus().name().toLowerCase() + ".";
+        req.setStatus(BloodRequest.Status.CLOSED);
+        saveRequests();
+        return null;
+    }
+
     /**
      * Seeds alerts on every OPEN request for a donor who is only now eligible
      * for them — e.g. they opted in, set a location, or finished their rest

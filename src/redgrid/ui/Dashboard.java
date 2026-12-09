@@ -33,6 +33,7 @@ public class Dashboard extends JFrame {
     private final JLabel statReqSubtitle = Theme.label("No active requests", Theme.mono(11), Theme.MUTED);
 
     private final DefaultListModel<String> myRequests = new DefaultListModel<>();
+    private final java.util.Map<String, BloodRequest> myReqById = new java.util.LinkedHashMap<>();
     private final DefaultListModel<String> alertLog = new DefaultListModel<>();
     private final DefaultListModel<String> pendingModel = new DefaultListModel<>();
     private final java.util.Map<String, BloodRequest> pendingById = new java.util.LinkedHashMap<>();
@@ -178,6 +179,10 @@ public class Dashboard extends JFrame {
         myReqScroll.setBorder(BorderFactory.createLineBorder(Theme.LINE));
         forwardMouseWheel(myReqScroll);
         myReqCard.add(myReqScroll);
+        myReqCard.add(Box.createVerticalStrut(10));
+        JButton closeBtn = Theme.button("Close Selected Request", false);
+        closeBtn.addActionListener(e -> closeSelectedRequest());
+        myReqCard.add(closeBtn);
 
         // Right Col: Activity / Cooldown History
         JPanel historyCard = ThemeKits.card("ACTIVITY & DONATION LOG");
@@ -270,23 +275,40 @@ public class Dashboard extends JFrame {
 
     private void refreshRequests() {
         myRequests.clear();
-        int activeCount = 0;
+        myReqById.clear();
+        int openCount = 0;
         for (BloodRequest r : Store.getRequests()) {
             if (!r.getRecipientId().equals(me.getId())) continue;
-            activeCount++;
+            if (r.getStatus() == BloodRequest.Status.OPEN) openCount++;
             String flag = r.isUrgent() ? "URGENT" : "NORMAL";
-            myRequests.addElement(String.format("%s [%s] %s x%d  %s | %s (%d/%d)",
+            String row = String.format("%s [%s] %s x%d  %s | %s (%d/%d)",
                 r.getId(), flag, r.getBloodGroup(), r.getBags(),
-                r.getHospital(), r.getStatus(), r.acceptedCount(), r.getBags()));
+                r.getHospital(), r.getStatus(), r.acceptedCount(), r.getBags());
+            myRequests.addElement(row);
+            myReqById.put(row, r);
         }
         if (myRequests.isEmpty()) {
             myRequests.addElement("No requests posted by you.");
             statReqCount.setText("0");
             statReqSubtitle.setText("All requests fulfilled or none posted");
         } else {
-            statReqCount.setText(String.valueOf(activeCount));
-            statReqSubtitle.setText(activeCount + " request(s) on record");
+            statReqCount.setText(String.valueOf(openCount));
+            statReqSubtitle.setText(openCount + " open request(s)");
         }
+    }
+
+    /** Closes the request selected in the recipient's own-request list. */
+    private void closeSelectedRequest() {
+        String selected = myReqList.getSelectedValue();
+        BloodRequest req = selected == null ? null : myReqById.get(selected);
+        if (req == null) {
+            ThemeKits.error(this, "Select one of your open requests first.");
+            return;
+        }
+        String err = Store.closeRequest(req, me);
+        if (err != null) { ThemeKits.error(this, err); return; }
+        refreshRequests();
+        ThemeKits.info(this, req.getId() + " closed — donors will no longer see it.");
     }
 
     // ---------- request tab ----------
