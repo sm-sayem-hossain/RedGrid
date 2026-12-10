@@ -285,10 +285,15 @@ public class Dashboard extends JFrame {
             pDonorStatus.setForeground(Theme.DIM);
             return;
         }
-        pStatus.setText("Donation Status:  " + (donor.isEligible()
-            ? "Eligible to Donate"
-            : "Cooldown (" + donor.daysUntilEligible() + " days left)"));
-        pStatus.setForeground(donor.isEligible() ? Theme.SUCCESS : Theme.ACCENT);
+        if (!donor.isAvailableAsDonor()) {
+            pStatus.setText("Donation Status:  Donor mode off");
+            pStatus.setForeground(Theme.DIM);
+        } else {
+            pStatus.setText("Donation Status:  " + (donor.isEligible()
+                ? "Eligible to Donate"
+                : "Cooldown (" + donor.daysUntilEligible() + " days left)"));
+            pStatus.setForeground(donor.isEligible() ? Theme.SUCCESS : Theme.ACCENT);
+        }
         pDonorStatus.setText(donor.isAvailableAsDonor()
             ? "Donor Alerts:  Active — you will receive emergency alerts"
             : "Donor Alerts:  Off — enable in Edit Profile to receive alerts");
