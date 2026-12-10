@@ -23,7 +23,7 @@ import java.util.concurrent.Executors;
  */
 public final class RedGridServer {
 
-    private static final Set<String> ALLOWED_FILES = Set.of("users.dat", "requests.dat", "records.dat");
+    private static final Set<String> ALLOWED_FILES = Set.of("users.txt", "requests.txt", "records.txt");
     private static final File DATA_DIR = new File(System.getProperty("redgrid.data.dir", "data"));
     private static final List<OutputStream> SUBSCRIBERS = new CopyOnWriteArrayList<>();
 

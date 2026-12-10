@@ -31,6 +31,18 @@ public class DonationRecord implements Serializable {
         this.date = LocalDate.now();
     }
 
+    public DonationRecord(String id, String donorId, String donorName, String recipientName,
+                          BloodGroup bloodGroup, String hospital, String district, LocalDate date) {
+        this.id = id;
+        this.donorId = donorId;
+        this.donorName = donorName;
+        this.recipientName = recipientName;
+        this.bloodGroup = bloodGroup;
+        this.hospital = hospital;
+        this.district = district;
+        this.date = date;
+    }
+
     public String getId()            { return id; }
     public String getDonorId()       { return donorId; }
     public String getDonorName()     { return donorName; }

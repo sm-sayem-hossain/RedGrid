@@ -38,7 +38,7 @@ public abstract class User implements Serializable {
     public Role getRole()       { return role; }
 
     /** Package-private read used by the authentication service only. */
-    String getPassword() { return password; }
+    public String getPassword() { return password; }
 
     void setPassword(String password) { this.password = password; }
 

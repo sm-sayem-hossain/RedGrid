@@ -52,6 +52,20 @@ public class BloodRequest implements Serializable {
         this.createdAt = LocalDateTime.now();
     }
 
+    public BloodRequest(String id, String recipientId, String recipientName, BloodGroup bloodGroup, int bags,
+                        String hospital, String district, GeoPoint location, boolean urgent) {
+        this.id = id;
+        this.recipientId = recipientId;
+        this.recipientName = recipientName;
+        this.bloodGroup = bloodGroup;
+        this.bags = bags;
+        this.hospital = hospital;
+        this.district = district;
+        this.location = location;
+        this.urgent = urgent;
+        this.createdAt = LocalDateTime.now();
+    }
+
     public String getId()            { return id; }
     public String getRecipientId()   { return recipientId; }
     public String getRecipientName() { return recipientName; }

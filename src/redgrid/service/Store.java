@@ -37,9 +37,9 @@ public final class Store {
     // ---------- boot ----------
 
     public static synchronized void reload() {
-        List<User> loadedUsers = (List<User>) (List<?>) FilePersistenceManager.read("users.dat");
-        List<BloodRequest> loadedReq = (List<BloodRequest>) (List<?>) FilePersistenceManager.read("requests.dat");
-        List<DonationRecord> loadedRec = (List<DonationRecord>) (List<?>) FilePersistenceManager.read("records.dat");
+        List<User> loadedUsers = (List<User>) (List<?>) FilePersistenceManager.read("users.txt");
+        List<BloodRequest> loadedReq = (List<BloodRequest>) (List<?>) FilePersistenceManager.read("requests.txt");
+        List<DonationRecord> loadedRec = (List<DonationRecord>) (List<?>) FilePersistenceManager.read("records.txt");
         users.clear();
         users.addAll(loadedUsers);
         requests.clear();
@@ -51,11 +51,11 @@ public final class Store {
 
     @SuppressWarnings("unchecked")
     private static void load() {
-        List<User> loadedUsers = (List<User>) (List<?>) FilePersistenceManager.read("users.dat");
+        List<User> loadedUsers = (List<User>) (List<?>) FilePersistenceManager.read("users.txt");
         users.addAll(loadedUsers);
-        List<BloodRequest> loadedReq = (List<BloodRequest>) (List<?>) FilePersistenceManager.read("requests.dat");
+        List<BloodRequest> loadedReq = (List<BloodRequest>) (List<?>) FilePersistenceManager.read("requests.txt");
         requests.addAll(loadedReq);
-        List<DonationRecord> loadedRec = (List<DonationRecord>) (List<?>) FilePersistenceManager.read("records.dat");
+        List<DonationRecord> loadedRec = (List<DonationRecord>) (List<?>) FilePersistenceManager.read("records.txt");
         records.addAll(loadedRec);
         bumpCounters();
         if (users.stream().noneMatch(u -> u.getRole() == User.Role.ADMIN)) seedAdmin();
@@ -91,9 +91,9 @@ public final class Store {
 
     // ---------- persistence ----------
 
-    public static void saveUsers()    { FilePersistenceManager.write("users.dat", users); }
-    public static void saveRequests() { FilePersistenceManager.write("requests.dat", requests); }
-    public static void saveRecords()  { FilePersistenceManager.write("records.dat", records); }
+    public static void saveUsers()    { FilePersistenceManager.write("users.txt", users); }
+    public static void saveRequests() { FilePersistenceManager.write("requests.txt", requests); }
+    public static void saveRecords()  { FilePersistenceManager.write("records.txt", records); }
     public static void saveAll()      { saveUsers(); saveRequests(); saveRecords(); }
 
     // ---------- users ----------

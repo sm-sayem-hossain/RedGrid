@@ -1,16 +1,19 @@
 package redgrid.persistence;
 
+import redgrid.model.*;
+
 import java.io.*;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
+import java.time.LocalDate;
+import java.util.*;
 
 /**
- * Pure Java persistence manager using Object Serialization.
+ * Pure Java human-readable .txt persistence manager.
  * Syncs with the live RedGridServer on VPS when reachable, and always
  * maintains a local fallback copy in {@code ./data}.
  */
@@ -36,16 +39,8 @@ public final class FilePersistenceManager {
     }
 
     public static <T extends Serializable> void write(String fileName, List<T> items) {
-        byte[] bytes;
-        try (ByteArrayOutputStream bos = new ByteArrayOutputStream();
-             ObjectOutputStream out = new ObjectOutputStream(bos)) {
-            out.writeObject(new ArrayList<>(items));
-            bytes = bos.toByteArray();
-        } catch (IOException e) {
-            System.err.println("[RedGrid] could not serialize " + fileName + ": " + e.getMessage());
-            return;
-        }
-
+        String text = serializeToText(fileName, items);
+        byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
         writeLocal(fileName, bytes);
         writeRemote(fileName, bytes);
     }
@@ -54,25 +49,191 @@ public final class FilePersistenceManager {
     public static <T extends Serializable> List<T> read(String fileName) {
         byte[] remote = readRemote(fileName);
         if (remote != null) {
-            try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(remote))) {
-                List<T> list = (ArrayList<T>) in.readObject();
-                writeLocal(fileName, remote);
-                return list;
-            } catch (IOException | ClassNotFoundException | ClassCastException e) {
-                System.err.println("[RedGrid] remote data invalid for " + fileName + ": " + e.getMessage());
-            }
+            writeLocal(fileName, remote);
+            return (List<T>) deserializeFromText(fileName, new String(remote, StandardCharsets.UTF_8));
         }
 
         File f = new File(DIR, fileName);
         if (!f.exists()) return new ArrayList<>();
-        try (ObjectInputStream in = new ObjectInputStream(new FileInputStream(f))) {
-            Object obj = in.readObject();
-            return (ArrayList<T>) obj;
-        } catch (IOException | ClassNotFoundException | ClassCastException e) {
+        try {
+            byte[] bytes = java.nio.file.Files.readAllBytes(f.toPath());
+            return (List<T>) deserializeFromText(fileName, new String(bytes, StandardCharsets.UTF_8));
+        } catch (IOException e) {
             System.err.println("[RedGrid] could not load " + fileName + ": " + e.getMessage());
             return new ArrayList<>();
         }
     }
+
+    // ---------- Text Serialization ----------
+
+    private static String serializeToText(String fileName, List<?> items) {
+        StringBuilder sb = new StringBuilder();
+        for (Object obj : items) {
+            if ("users.txt".equals(fileName) && obj instanceof User u) {
+                sb.append("role=").append(u.getRole().name()).append('\n');
+                sb.append("id=").append(safe(u.getId())).append('\n');
+                sb.append("name=").append(safe(u.getName())).append('\n');
+                sb.append("phone=").append(safe(u.getPhone())).append('\n');
+                sb.append("password=").append(safe(u.getPassword())).append('\n');
+                sb.append("district=").append(safe(u.getDistrict())).append('\n');
+                if (u instanceof Donor d) {
+                    sb.append("bloodGroup=").append(d.getBloodGroup() != null ? d.getBloodGroup().name() : "").append('\n');
+                    sb.append("lastDonation=").append(d.getLastDonation() != null ? d.getLastDonation().toString() : "").append('\n');
+                    sb.append("availableAsDonor=").append(d.isAvailableAsDonor()).append('\n');
+                } else if (u instanceof Recipient r) {
+                    sb.append("bloodGroup=").append(r.getBloodGroup() != null ? r.getBloodGroup().name() : "").append('\n');
+                }
+                if (u.getLocation() != null) {
+                    sb.append("lat=").append(u.getLocation().lat()).append('\n');
+                    sb.append("lng=").append(u.getLocation().lon()).append('\n');
+                }
+                sb.append("---\n");
+            } else if ("requests.txt".equals(fileName) && obj instanceof BloodRequest r) {
+                sb.append("id=").append(safe(r.getId())).append('\n');
+                sb.append("recipientId=").append(safe(r.getRecipientId())).append('\n');
+                sb.append("recipientName=").append(safe(r.getRecipientName())).append('\n');
+                sb.append("bloodGroup=").append(r.getBloodGroup().name()).append('\n');
+                sb.append("bags=").append(r.getBags()).append('\n');
+                sb.append("hospital=").append(safe(r.getHospital())).append('\n');
+                sb.append("district=").append(safe(r.getDistrict())).append('\n');
+                sb.append("urgent=").append(r.isUrgent()).append('\n');
+                sb.append("status=").append(r.getStatus().name()).append('\n');
+                if (r.getLocation() != null) {
+                    sb.append("lat=").append(r.getLocation().lat()).append('\n');
+                    sb.append("lng=").append(r.getLocation().lon()).append('\n');
+                }
+                Map<String, BloodRequest.Response> resps = r.responsesSnapshot();
+                if (!resps.isEmpty()) {
+                    StringBuilder resp = new StringBuilder();
+                    resps.forEach((k, v) -> {
+                        if (resp.length() > 0) resp.append(',');
+                        resp.append(k).append(':').append(v.name());
+                    });
+                    sb.append("responses=").append(resp).append('\n');
+                }
+                sb.append("---\n");
+            } else if ("records.txt".equals(fileName) && obj instanceof DonationRecord rec) {
+                sb.append("id=").append(safe(rec.getId())).append('\n');
+                sb.append("donorId=").append(safe(rec.getDonorId())).append('\n');
+                sb.append("donorName=").append(safe(rec.getDonorName())).append('\n');
+                sb.append("recipientName=").append(safe(rec.getRecipientName())).append('\n');
+                sb.append("bloodGroup=").append(rec.getBloodGroup().name()).append('\n');
+                sb.append("hospital=").append(safe(rec.getHospital())).append('\n');
+                sb.append("district=").append(safe(rec.getDistrict())).append('\n');
+                sb.append("date=").append(rec.getDate().toString()).append('\n');
+                sb.append("---\n");
+            }
+        }
+        return sb.toString();
+    }
+
+    private static List<Serializable> deserializeFromText(String fileName, String text) {
+        List<Serializable> list = new ArrayList<>();
+        if (text == null || text.isBlank()) return list;
+
+        Map<String, String> map = new LinkedHashMap<>();
+        for (String rawLine : text.split("\\R")) {
+            String line = rawLine.trim();
+            if (line.equals("---")) {
+                if (!map.isEmpty()) {
+                    Serializable obj = buildObject(fileName, map);
+                    if (obj != null) list.add(obj);
+                    map.clear();
+                }
+            } else if (!line.isEmpty()) {
+                int idx = line.indexOf('=');
+                if (idx > 0) {
+                    map.put(line.substring(0, idx), line.substring(idx + 1));
+                }
+            }
+        }
+        if (!map.isEmpty()) {
+            Serializable obj = buildObject(fileName, map);
+            if (obj != null) list.add(obj);
+        }
+        return list;
+    }
+
+    private static Serializable buildObject(String fileName, Map<String, String> m) {
+        try {
+            if ("users.txt".equals(fileName)) {
+                User.Role role = User.Role.valueOf(m.getOrDefault("role", "DONOR"));
+                String id = m.get("id");
+                String name = m.get("name");
+                String phone = m.get("phone");
+                String pass = m.get("password");
+                String dist = m.getOrDefault("district", "—");
+                User u;
+                if (role == User.Role.ADMIN) {
+                    u = new Admin(id, name, phone, pass, dist);
+                } else if (role == User.Role.RECIPIENT) {
+                    BloodGroup bg = parseGroup(m.get("bloodGroup"));
+                    u = new Recipient(id, name, phone, pass, dist, bg);
+                } else {
+                    BloodGroup bg = parseGroup(m.get("bloodGroup"));
+                    Donor d = new Donor(id, name, phone, pass, dist, bg);
+                    String ld = m.get("lastDonation");
+                    if (ld != null && !ld.isBlank()) d.setLastDonation(LocalDate.parse(ld));
+                    d.setAvailableAsDonor(Boolean.parseBoolean(m.getOrDefault("availableAsDonor", "false")));
+                    u = d;
+                }
+                if (m.containsKey("lat") && m.containsKey("lng")) {
+                    u.setLocation(new GeoPoint(Double.parseDouble(m.get("lat")), Double.parseDouble(m.get("lng"))));
+                }
+                return u;
+            } else if ("requests.txt".equals(fileName)) {
+                GeoPoint gp = (m.containsKey("lat") && m.containsKey("lng"))
+                        ? new GeoPoint(Double.parseDouble(m.get("lat")), Double.parseDouble(m.get("lng")))
+                        : null;
+                BloodRequest r = new BloodRequest(
+                        m.get("id"),
+                        m.get("recipientId"),
+                        m.get("recipientName"),
+                        parseGroup(m.get("bloodGroup")),
+                        Integer.parseInt(m.getOrDefault("bags", "1")),
+                        m.get("hospital"),
+                        m.getOrDefault("district", "—"),
+                        gp,
+                        Boolean.parseBoolean(m.getOrDefault("urgent", "false"))
+                );
+                r.setStatus(BloodRequest.Status.valueOf(m.getOrDefault("status", "OPEN")));
+                String resp = m.get("responses");
+                if (resp != null && !resp.isBlank()) {
+                    for (String pair : resp.split(",")) {
+                        String[] kv = pair.split(":", 2);
+                        if (kv.length == 2) {
+                            r.recordResponse(kv[0], BloodRequest.Response.valueOf(kv[1]));
+                        }
+                    }
+                }
+                return r;
+            } else if ("records.txt".equals(fileName)) {
+                return new DonationRecord(
+                        m.get("id"),
+                        m.get("donorId"),
+                        m.get("donorName"),
+                        m.get("recipientName"),
+                        parseGroup(m.get("bloodGroup")),
+                        m.get("hospital"),
+                        m.getOrDefault("district", "—"),
+                        LocalDate.parse(m.get("date"))
+                );
+            }
+        } catch (Exception e) {
+            System.err.println("[RedGrid] skipped malformed record in " + fileName + ": " + e.getMessage());
+        }
+        return null;
+    }
+
+    private static BloodGroup parseGroup(String s) {
+        return (s == null || s.isBlank()) ? BloodGroup.O_POS : BloodGroup.valueOf(s);
+    }
+
+    private static String safe(String s) {
+        return s == null ? "" : s.replace("\n", " ").replace("\r", " ");
+    }
+
+    // ---------- Local & Remote I/O ----------
 
     private static void writeLocal(String fileName, byte[] bytes) {
         File f = new File(DIR, fileName);
@@ -110,7 +271,7 @@ public final class FilePersistenceManager {
             HttpRequest req = HttpRequest.newBuilder()
                     .uri(URI.create(SERVER_URL + "/data?file=" + fileName))
                     .timeout(Duration.ofSeconds(5))
-                    .header("Content-Type", "application/octet-stream")
+                    .header("Content-Type", "text/plain; charset=utf-8")
                     .POST(HttpRequest.BodyPublishers.ofByteArray(bytes))
                     .build();
             HTTP.send(req, HttpResponse.BodyHandlers.discarding());
