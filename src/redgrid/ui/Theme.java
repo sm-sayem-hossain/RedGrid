@@ -110,8 +110,7 @@ public final class Theme {
         c.setForeground(INK);
         c.setOpaque(true);
         c.setFocusable(false);
-        c.setBorder(new CompoundBorder(new LineBorder(LINE_STRONG, 1, false),
-                                       new EmptyBorder(8, 12, 8, 12)));
+        c.setBorder(new EmptyBorder(8, 12, 8, 12));
         c.setPreferredSize(new Dimension(300, 42));
         c.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
         c.setRenderer(new DefaultListCellRenderer() {
@@ -121,7 +120,10 @@ public final class Theme {
                 setFont(sans(Font.PLAIN, 14));
                 setBorder(new EmptyBorder(5, 10, 5, 10));
                 setText(value == null ? "" : value.toString());
-                if (isSelected) {
+                // the value shown in the closed box blends into the surface;
+                // popup rows get the accent highlight
+                setOpaque(index >= 0);
+                if (isSelected && index >= 0) {
                     setBackground(ACCENT_SOFT);
                     setForeground(INK);
                 } else {
