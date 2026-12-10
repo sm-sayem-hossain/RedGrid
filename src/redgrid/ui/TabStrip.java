@@ -38,9 +38,9 @@ public final class TabStrip {
         JPanel tabs = new JPanel();
         tabs.setOpaque(false);
         tabs.setLayout(new BoxLayout(tabs, BoxLayout.X_AXIS));
-        if (leading != null) tabs.setBorder(BorderFactory.createEmptyBorder(0, 28, 0, 0));
 
         JButton[] buttons = new JButton[labels.length];
+        tabs.add(Box.createHorizontalGlue());
         for (int i = 0; i < labels.length; i++) {
             final int idx = i;
             JButton b = Theme.button(labels[i], i == 0);
@@ -57,6 +57,7 @@ public final class TabStrip {
             tabs.add(b);
             deck.add(pages[i], "page" + i);
         }
+        tabs.add(Box.createHorizontalGlue());
 
         if (leading != null) bar.add(leading, BorderLayout.WEST);
         bar.add(tabs, BorderLayout.CENTER);

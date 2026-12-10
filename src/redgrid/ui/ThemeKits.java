@@ -38,7 +38,7 @@ final class ThemeKits {
     static JPanel brandTitle(String roleTitle) {
         JPanel left = Theme.panel(Theme.SURFACE);
         left.setLayout(new BoxLayout(left, BoxLayout.X_AXIS));
-        JLabel brand = Theme.label("RedGrid", Theme.sans(Font.BOLD, 17), Theme.ACCENT);
+        JLabel brand = Theme.label("RedGrid", Theme.sans(Font.BOLD, 22), Theme.ACCENT);
         brand.setAlignmentY(Component.CENTER_ALIGNMENT);
         left.add(brand);
         if (roleTitle != null && !roleTitle.isBlank()) {
