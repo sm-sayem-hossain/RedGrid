@@ -34,38 +34,46 @@ final class ThemeKits {
         return p;
     }
 
-    /** Brand + page title for the left side of the merged navbar. */
+    /** Brand for the left side of the navbar, with an optional page title beside it. */
     static JPanel brandTitle(String roleTitle) {
         JPanel left = Theme.panel(Theme.SURFACE);
         left.setLayout(new BoxLayout(left, BoxLayout.X_AXIS));
-        JLabel brand = Theme.label("RedGrid", Theme.sans(Font.BOLD, 15), Theme.ACCENT);
-        JLabel sep = Theme.label("/", Theme.sans(Font.PLAIN, 15), Theme.DIM);
-        JLabel title = Theme.label(roleTitle, Theme.sans(Font.BOLD, 18), Theme.INK);
-        for (JLabel l : new JLabel[]{brand, sep, title}) l.setAlignmentY(Component.CENTER_ALIGNMENT);
+        JLabel brand = Theme.label("RedGrid", Theme.sans(Font.BOLD, 17), Theme.ACCENT);
+        brand.setAlignmentY(Component.CENTER_ALIGNMENT);
         left.add(brand);
-        left.add(Box.createHorizontalStrut(10));
-        left.add(sep);
-        left.add(Box.createHorizontalStrut(10));
-        left.add(title);
+        if (roleTitle != null && !roleTitle.isBlank()) {
+            JLabel sep = Theme.label("/", Theme.sans(Font.PLAIN, 16), Theme.DIM);
+            JLabel title = Theme.label(roleTitle, Theme.sans(Font.BOLD, 18), Theme.INK);
+            sep.setAlignmentY(Component.CENTER_ALIGNMENT);
+            title.setAlignmentY(Component.CENTER_ALIGNMENT);
+            left.add(Box.createHorizontalStrut(10));
+            left.add(sep);
+            left.add(Box.createHorizontalStrut(10));
+            left.add(title);
+        }
         return left;
     }
 
-    /** User meta + logout for the right side of the merged navbar. */
+    /** Right side of the navbar: phone · id on top, logout below. */
     static JPanel userArea(String userName, String userId, Runnable onLogout) {
         JPanel right = Theme.panel(Theme.SURFACE);
-        right.setLayout(new BoxLayout(right, BoxLayout.X_AXIS));
-        JLabel meta = Theme.label(userName + " · " + userId, Theme.mono(11), Theme.DIM);
-        meta.setAlignmentY(Component.CENTER_ALIGNMENT);
-        right.add(meta);
-        right.add(Box.createHorizontalStrut(14));
+        right.setLayout(new BoxLayout(right, BoxLayout.Y_AXIS));
+
+        JLabel meta = Theme.label(userName + " · " + userId, Theme.mono(11), Theme.MUTED);
+        meta.setAlignmentX(Component.RIGHT_ALIGNMENT);
+
         JButton out = Theme.button("Log out", false);
         out.setFont(Theme.sans(Font.PLAIN, 12));
-        out.setPreferredSize(new Dimension(90, 32));
-        out.setAlignmentY(Component.CENTER_ALIGNMENT);
+        out.setPreferredSize(new Dimension(90, 30));
+        out.setMaximumSize(new Dimension(90, 30));
+        out.setAlignmentX(Component.RIGHT_ALIGNMENT);
         out.setBorder(BorderFactory.createCompoundBorder(
             BorderFactory.createLineBorder(Theme.LINE_STRONG, 1, false),
-            BorderFactory.createEmptyBorder(6, 16, 6, 16)));
+            BorderFactory.createEmptyBorder(5, 16, 5, 16)));
         out.addActionListener(e -> onLogout.run());
+
+        right.add(meta);
+        right.add(Box.createVerticalStrut(6));
         right.add(out);
         return right;
     }

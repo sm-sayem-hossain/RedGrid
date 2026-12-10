@@ -60,7 +60,7 @@ public class Dashboard extends JFrame {
         JComponent tabs = TabStrip.build(
             new String[]{"Overview", "Blood Request", "Profile"},
             new JComponent[]{overviewTab(), requestTab(), profileTab()},
-            ThemeKits.brandTitle("Dashboard"),
+            ThemeKits.brandTitle(null),
             ThemeKits.userArea(me.getName(), me.getId(), logout));
 
         JPanel root = Theme.panel(Theme.BG);

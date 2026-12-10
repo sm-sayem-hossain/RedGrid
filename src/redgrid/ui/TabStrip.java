@@ -29,7 +29,7 @@ public final class TabStrip {
         bar.setLayout(new BorderLayout());
         bar.setBorder(BorderFactory.createCompoundBorder(
             BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.LINE),
-            BorderFactory.createEmptyBorder(8, 28, 8, 28)));
+            BorderFactory.createEmptyBorder(12, 28, 12, 28)));
 
         CardLayout cards = new CardLayout();
         JPanel deck = Theme.panel(Theme.BG);
@@ -45,8 +45,8 @@ public final class TabStrip {
             final int idx = i;
             JButton b = Theme.button(labels[i], i == 0);
             b.setFont(Theme.sans(Font.PLAIN, 13));
-            b.setPreferredSize(new Dimension(150, 36));
-            b.setMaximumSize(new Dimension(150, 36));
+            b.setPreferredSize(new Dimension(150, 40));
+            b.setMaximumSize(new Dimension(150, 40));
             b.setAlignmentY(Component.CENTER_ALIGNMENT);
             b.addActionListener(e -> {
                 for (int j = 0; j < buttons.length; j++) applyStyle(buttons[j], j == idx);
@@ -76,13 +76,13 @@ public final class TabStrip {
             b.setForeground(Theme.SURFACE);
             b.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(Theme.ACCENT, 1, false),
-                BorderFactory.createEmptyBorder(7, 18, 7, 18)));
+                BorderFactory.createEmptyBorder(8, 18, 8, 18)));
         } else {
             b.setBackground(Theme.SURFACE);
             b.setForeground(Theme.INK);
             b.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(Theme.LINE_STRONG, 1, false),
-                BorderFactory.createEmptyBorder(7, 18, 7, 18)));
+                BorderFactory.createEmptyBorder(8, 18, 8, 18)));
         }
         b.repaint();
     }
