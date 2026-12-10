@@ -27,11 +27,27 @@ public final class Store {
 
     private static final Pattern PHONE = Pattern.compile("^01[3-9]\\d{8}$");
 
-    static { load(); }
+    static {
+        load();
+        FilePersistenceManager.subscribe(Store::reload);
+    }
 
     private Store() {}
 
     // ---------- boot ----------
+
+    public static synchronized void reload() {
+        List<User> loadedUsers = (List<User>) (List<?>) FilePersistenceManager.read("users.dat");
+        List<BloodRequest> loadedReq = (List<BloodRequest>) (List<?>) FilePersistenceManager.read("requests.dat");
+        List<DonationRecord> loadedRec = (List<DonationRecord>) (List<?>) FilePersistenceManager.read("records.dat");
+        users.clear();
+        users.addAll(loadedUsers);
+        requests.clear();
+        requests.addAll(loadedReq);
+        records.clear();
+        records.addAll(loadedRec);
+        bumpCounters();
+    }
 
     @SuppressWarnings("unchecked")
     private static void load() {

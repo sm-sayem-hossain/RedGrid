@@ -7,10 +7,13 @@ import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 
 /**
@@ -22,6 +25,7 @@ public final class RedGridServer {
 
     private static final Set<String> ALLOWED_FILES = Set.of("users.dat", "requests.dat", "records.dat");
     private static final File DATA_DIR = new File(System.getProperty("redgrid.data.dir", "data"));
+    private static final List<OutputStream> SUBSCRIBERS = new CopyOnWriteArrayList<>();
 
     public static void main(String[] args) throws IOException {
         int port = Integer.parseInt(System.getProperty("redgrid.port", "5000"));
@@ -30,7 +34,8 @@ public final class RedGridServer {
         HttpServer server = HttpServer.create(new InetSocketAddress("0.0.0.0", port), 0);
         server.createContext("/health", RedGridServer::handleHealth);
         server.createContext("/data", RedGridServer::handleData);
-        server.setExecutor(Executors.newFixedThreadPool(8));
+        server.createContext("/events", RedGridServer::handleEvents);
+        server.setExecutor(Executors.newCachedThreadPool());
         server.start();
 
         System.out.println("[RedGridServer] Listening on port " + port + ", data dir: " + DATA_DIR.getAbsolutePath());
@@ -76,8 +81,32 @@ public final class RedGridServer {
                 Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
             }
             sendText(ex, 200, "SAVED");
+            broadcast(file);
         } else {
             sendText(ex, 405, "Method Not Allowed");
+        }
+    }
+
+    private static void handleEvents(HttpExchange ex) throws IOException {
+        ex.getResponseHeaders().set("Content-Type", "text/event-stream");
+        ex.getResponseHeaders().set("Cache-Control", "no-cache");
+        ex.getResponseHeaders().set("Connection", "keep-alive");
+        ex.sendResponseHeaders(200, 0);
+        OutputStream os = ex.getResponseBody();
+        os.write(": connected\n\n".getBytes(StandardCharsets.UTF_8));
+        os.flush();
+        SUBSCRIBERS.add(os);
+    }
+
+    private static void broadcast(String file) {
+        byte[] msg = ("data: " + file + "\n\n").getBytes(StandardCharsets.UTF_8);
+        for (OutputStream os : SUBSCRIBERS) {
+            try {
+                os.write(msg);
+                os.flush();
+            } catch (IOException e) {
+                SUBSCRIBERS.remove(os);
+            }
         }
     }
 

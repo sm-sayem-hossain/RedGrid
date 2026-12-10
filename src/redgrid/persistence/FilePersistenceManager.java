@@ -119,4 +119,37 @@ public final class FilePersistenceManager {
         }
     }
 
+    /**
+     * Opens a persistent Server-Sent Events (SSE) stream to the VPS server.
+     * Whenever another client saves new data, the server pushes an event and
+     * {@code onUpdate} runs immediately without polling.
+     */
+    public static void subscribe(Runnable onUpdate) {
+        if ("local".equalsIgnoreCase(SERVER_URL)) return;
+        Thread t = new Thread(() -> {
+            while (true) {
+                try {
+                    HttpRequest req = HttpRequest.newBuilder()
+                            .uri(URI.create(SERVER_URL + "/events"))
+                            .GET()
+                            .build();
+                    HttpResponse<java.util.stream.Stream<String>> res =
+                            HTTP.send(req, HttpResponse.BodyHandlers.ofLines());
+                    if (res.statusCode() == 200) {
+                        res.body().forEach(line -> {
+                            if (line.startsWith("data: ")) {
+                                onUpdate.run();
+                            }
+                        });
+                    }
+                } catch (Exception ignored) {
+                    // reconnect silently if network drops
+                }
+                try { Thread.sleep(3000); } catch (InterruptedException e) { return; }
+            }
+        }, "redgrid-sse-listener");
+        t.setDaemon(true);
+        t.start();
+    }
+
 }
