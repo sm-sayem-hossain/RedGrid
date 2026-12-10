@@ -98,12 +98,64 @@ public final class Theme {
 
     public static JComboBox<String> comboBox(String[] items) {
         JComboBox<String> c = new JComboBox<>(items);
+        styleComboBox(c);
+        return c;
+    }
+
+    /** Applies the flat, theme-matching look to any combo box. */
+    public static void styleComboBox(JComboBox<?> c) {
+        c.setUI(new FlatComboBoxUI());
         c.setFont(sans(Font.PLAIN, 14));
         c.setBackground(SURFACE);
         c.setForeground(INK);
+        c.setOpaque(true);
+        c.setFocusable(false);
+        c.setBorder(new CompoundBorder(new LineBorder(LINE_STRONG, 1, false),
+                                       new EmptyBorder(8, 12, 8, 12)));
         c.setPreferredSize(new Dimension(300, 42));
         c.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
-        return c;
+        c.setRenderer(new DefaultListCellRenderer() {
+            @Override public Component getListCellRendererComponent(
+                    JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+                super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                setFont(sans(Font.PLAIN, 14));
+                setBorder(new EmptyBorder(5, 10, 5, 10));
+                setText(value == null ? "" : value.toString());
+                if (isSelected) {
+                    setBackground(ACCENT_SOFT);
+                    setForeground(INK);
+                } else {
+                    setBackground(SURFACE);
+                    setForeground(INK);
+                }
+                return this;
+            }
+        });
+    }
+
+    /** Basic combo UI with a flat chevron instead of the glossy platform arrow. */
+    private static final class FlatComboBoxUI extends javax.swing.plaf.basic.BasicComboBoxUI {
+        @Override protected JButton createArrowButton() {
+            JButton b = new JButton() {
+                @Override protected void paintComponent(Graphics g) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                                        RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(MUTED);
+                    int cx = getWidth() / 2, cy = getHeight() / 2, w = 9, h = 5;
+                    g2.fillPolygon(
+                        new int[]{cx - w / 2, cx + w / 2, cx},
+                        new int[]{cy - h / 2, cy - h / 2, cy + h / 2}, 3);
+                    g2.dispose();
+                }
+            };
+            b.setOpaque(false);
+            b.setContentAreaFilled(false);
+            b.setBorder(BorderFactory.createEmptyBorder());
+            b.setFocusable(false);
+            b.setPreferredSize(new Dimension(22, 20));
+            return b;
+        }
     }
 
     private static javax.swing.border.Border fieldBorder() {

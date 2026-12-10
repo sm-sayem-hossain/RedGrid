@@ -53,11 +53,7 @@ public class AddressSelectorPanel extends JPanel {
     }
 
     private void styleCombo(JComboBox<?> box) {
-        box.setFont(Theme.sans(Font.PLAIN, 14));
-        box.setBackground(Theme.SURFACE);
-        box.setForeground(Theme.INK);
-        box.setPreferredSize(new Dimension(300, 42));
-        box.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
+        Theme.styleComboBox(box);
         box.setAlignmentX(Component.LEFT_ALIGNMENT);
     }
 
