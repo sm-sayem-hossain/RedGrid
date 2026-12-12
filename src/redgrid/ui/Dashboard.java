@@ -42,6 +42,10 @@ public class Dashboard extends JFrame {
     private final JList<String> pendingList = new JList<>(pendingModel);
     private final JList<String> myReqList = new JList<>(myRequests);
     private final JList<String> historyList = new JList<>(alertLog);
+    private final DefaultListModel<String> myAcceptedDonors = new DefaultListModel<>();
+    private final DefaultListModel<String> patientContacts = new DefaultListModel<>();
+    private final JList<String> myAcceptedDonorsList = new JList<>(myAcceptedDonors);
+    private final JList<String> patientContactsList = new JList<>(patientContacts);
 
     public Dashboard(User me) {
         super("RedGrid — Dashboard");
@@ -223,7 +227,66 @@ public class Dashboard extends JFrame {
         body.add(twoCol);
         body.add(Box.createVerticalStrut(20));
 
+        // 4. Contact exchange: donors see the patient, recipients see their donors.
+        if (donor != null) {
+            body.add(patientContactCard());
+            body.add(Box.createVerticalStrut(20));
+        }
+        body.add(acceptedDonorContactCard());
+        body.add(Box.createVerticalStrut(20));
+
         return wrapTab(body);
+    }
+
+    /** Read-only card listing the donors who accepted the current user's requests. */
+    private JPanel acceptedDonorContactCard() {
+        JPanel card = ThemeKits.card("DONORS COMING TO HELP — CONTACT");
+        card.setAlignmentX(Component.LEFT_ALIGNMENT);
+        styleContactList(myAcceptedDonorsList);
+        JScrollPane scroll = new JScrollPane(myAcceptedDonorsList);
+        Theme.hideVerticalScroll(scroll);
+        scroll.setPreferredSize(new Dimension(760, 105));
+        scroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 120));
+        scroll.setBorder(BorderFactory.createLineBorder(Theme.LINE));
+        scroll.setAlignmentX(Component.LEFT_ALIGNMENT);
+        forwardMouseWheel(scroll);
+        card.add(scroll);
+        card.add(Box.createVerticalStrut(8));
+        JLabel help = Theme.label("Name, phone and address of each accepted donor appear here.",
+                Theme.sans(Font.PLAIN, 12), Theme.MUTED);
+        help.setAlignmentX(Component.LEFT_ALIGNMENT);
+        card.add(help);
+        return card;
+    }
+
+    /** Read-only card listing the patients whose requests the current donor accepted. */
+    private JPanel patientContactCard() {
+        JPanel card = ThemeKits.card("PATIENTS YOU ACCEPTED — CONTACT");
+        card.setAlignmentX(Component.LEFT_ALIGNMENT);
+        styleContactList(patientContactsList);
+        JScrollPane scroll = new JScrollPane(patientContactsList);
+        Theme.hideVerticalScroll(scroll);
+        scroll.setPreferredSize(new Dimension(760, 105));
+        scroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 120));
+        scroll.setBorder(BorderFactory.createLineBorder(Theme.LINE));
+        scroll.setAlignmentX(Component.LEFT_ALIGNMENT);
+        forwardMouseWheel(scroll);
+        card.add(scroll);
+        card.add(Box.createVerticalStrut(8));
+        JLabel help = Theme.label("Call the patient's attendant to coordinate your arrival.",
+                Theme.sans(Font.PLAIN, 12), Theme.MUTED);
+        help.setAlignmentX(Component.LEFT_ALIGNMENT);
+        card.add(help);
+        return card;
+    }
+
+    private void styleContactList(JList<String> list) {
+        list.setFont(Theme.mono(12));
+        list.setBackground(Theme.SURFACE);
+        list.setForeground(Theme.INK);
+        list.setSelectionBackground(Theme.ACCENT_SOFT);
+        list.setSelectionForeground(Theme.INK);
+        list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
     }
 
     private void forwardMouseWheel(JScrollPane childScroll) {
@@ -323,6 +386,46 @@ public class Dashboard extends JFrame {
             statReqCount.setText(String.valueOf(openCount));
             statReqSubtitle.setText(openCount + " open request(s)");
         }
+        refreshContacts();
+    }
+
+    /** Rebuilds both contact cards: my accepted donors and the patients I accepted. */
+    private void refreshContacts() {
+        myAcceptedDonors.clear();
+        for (BloodRequest r : Store.getRequests()) {
+            if (!r.getRecipientId().equals(me.getId())) continue;
+            if (r.getStatus() == BloodRequest.Status.CLOSED) continue;
+            for (Donor d : Store.acceptedDonors(r)) {
+                myAcceptedDonors.addElement(String.format("%s  ·  %s  ·  %s  ·  %s",
+                    r.getId(), d.getName(), d.getPhone(), contactAddress(d)));
+            }
+        }
+        if (myAcceptedDonors.isEmpty())
+            myAcceptedDonors.addElement("No donor has accepted your requests yet.");
+
+        patientContacts.clear();
+        if (donor != null) {
+            for (BloodRequest r : Store.getRequests()) {
+                if (r.responseOf(donor.getId()) != BloodRequest.Response.ACCEPTED) continue;
+                if (r.getStatus() == BloodRequest.Status.CLOSED) continue;
+                User patient = Store.findById(r.getRecipientId());
+                String phone = patient != null ? patient.getPhone() : "—";
+                String addr = r.getFullAddress() != null
+                    ? r.getFullAddress().getFormattedAddress()
+                    : r.getHospital() + ", " + r.getDistrict();
+                patientContacts.addElement(String.format("%s  ·  %s  ·  %s  ·  %s",
+                    r.getId(), r.getRecipientName(), phone, addr));
+            }
+        }
+        if (patientContacts.isEmpty())
+            patientContacts.addElement("You have not accepted any request yet.");
+    }
+
+    private static String contactAddress(Donor d) {
+        if (d.getFullAddress() != null && !d.getFullAddress().getFormattedAddress().isBlank())
+            return d.getFullAddress().getFormattedAddress();
+        String district = d.getDistrict();
+        return (district == null || district.isBlank() || "—".equals(district)) ? "—" : district;
     }
 
     /** Closes the request selected in the recipient's own-request list. */
@@ -731,9 +834,9 @@ public class Dashboard extends JFrame {
         }
 
         int confirm = JOptionPane.showConfirmDialog(this,
-            "Confirm donating " + req.getBags() + " bag(s) of " + req.getBloodGroup()
-                + " at " + req.getHospital() + ", " + req.getDistrict() + ".\n"
-                + "This logs the donation and starts your 90-day rest period.",
+            "Confirm helping this request at " + req.getHospital() + ", " + req.getDistrict() + ".\n"
+                + "The patient needs " + req.getBags() + " bag(s) of " + req.getBloodGroup() + ".\n"
+                + "Your acceptance logs one donation and starts your 90-day rest period.",
             "Confirm donation", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
         if (confirm != JOptionPane.YES_OPTION) return;
 
@@ -749,6 +852,15 @@ public class Dashboard extends JFrame {
         refreshAlerts();
         refreshStatus();
         refreshRequests();
-        ThemeKits.info(this, "Thank you — the recipient can now see you on their request.");
+        User patient = Store.findById(req.getRecipientId());
+        String phone = patient != null ? patient.getPhone() : "—";
+        String addr = req.getFullAddress() != null
+            ? req.getFullAddress().getFormattedAddress()
+            : req.getHospital() + ", " + req.getDistrict();
+        ThemeKits.info(this, "Thank you — your acceptance is recorded.\n\n"
+            + "Patient: " + req.getRecipientName() + "\n"
+            + "Phone: " + phone + "\n"
+            + "Place: " + addr + "\n\n"
+            + "Call the patient's attendant to coordinate your arrival.");
     }
 }

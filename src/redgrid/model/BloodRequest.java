@@ -2,7 +2,9 @@ package redgrid.model;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -111,6 +113,15 @@ public class BloodRequest implements Serializable {
 
     public synchronized int acceptedCount() {
         return (int) responses.values().stream().filter(r -> r == Response.ACCEPTED).count();
+    }
+
+    /** Snapshot of donor ids that accepted, in the order their responses were recorded. */
+    public synchronized List<String> acceptedDonorIds() {
+        List<String> ids = new ArrayList<>();
+        for (Map.Entry<String, Response> e : responses.entrySet()) {
+            if (e.getValue() == Response.ACCEPTED) ids.add(e.getKey());
+        }
+        return ids;
     }
 
     @Override public String toString() {

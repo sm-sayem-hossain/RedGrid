@@ -118,6 +118,16 @@ public final class Store {
         return null;
     }
 
+    /** Donors who accepted this request, in the order they responded. */
+    public static List<Donor> acceptedDonors(BloodRequest req) {
+        List<Donor> result = new ArrayList<>();
+        for (String id : req.acceptedDonorIds()) {
+            Donor d = findDonor(id);
+            if (d != null) result.add(d);
+        }
+        return result;
+    }
+
     // ---------- validation ----------
 
     /** Bangladeshi mobile pattern 01[3-9] + 8 digits. */
