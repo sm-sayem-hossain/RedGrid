@@ -17,8 +17,8 @@ import java.util.List;
 
 /**
  * Unified member dashboard — one account can both file emergency requests
- * and receive donor alerts. Tabs: overview (cooldown + alerts), blood
- * request, and profile with a click-to-set map location.
+ * and receive donor alerts. Tabs: overview (cooldown + alerts + contact
+ * exchange), blood request, and profile with district-level address.
  */
 public class Dashboard extends JFrame {
 
@@ -46,6 +46,8 @@ public class Dashboard extends JFrame {
     private final DefaultListModel<String> patientContacts = new DefaultListModel<>();
     private final JList<String> myAcceptedDonorsList = new JList<>(myAcceptedDonors);
     private final JList<String> patientContactsList = new JList<>(patientContacts);
+    private javax.swing.Timer liveRefresh;
+    private String lastDataSignature = "";
 
     public Dashboard(User me) {
         super("RedGrid — Dashboard");
@@ -57,6 +59,7 @@ public class Dashboard extends JFrame {
         setLocationRelativeTo(null);
 
         Runnable logout = () -> {
+            stopLiveRefresh();
             if (donor != null) AlertDispatcher.removeObserver(donor);
             dispose();
             new LoginFrame();
@@ -84,12 +87,46 @@ public class Dashboard extends JFrame {
             AlertDispatcher.start();
         }
 
+        // Live refresh for every role. Previously only donors refreshed; a
+        // recipient sat on (0/2) until they acted. Rebuild only on real change.
+        lastDataSignature = dataSignature();
+        liveRefresh = new javax.swing.Timer(2000, e -> {
+            String sig = dataSignature();
+            if (sig.equals(lastDataSignature)) return;
+            lastDataSignature = sig;
+            refreshStatus();
+            refreshRequests();
+            if (donor != null) refreshAlerts();
+        });
+        liveRefresh.start();
+
         // unregister on close so a disposed dashboard is never refreshed again
         WindowAdapter unregister = new WindowAdapter() {
-            @Override public void windowClosing(WindowEvent e) { if (donor != null) AlertDispatcher.removeObserver(donor); }
-            @Override public void windowClosed(WindowEvent e)  { if (donor != null) AlertDispatcher.removeObserver(donor); }
+            @Override public void windowClosing(WindowEvent e) { stopLiveRefresh(); }
+            @Override public void windowClosed(WindowEvent e)  { stopLiveRefresh(); }
         };
         addWindowListener(unregister);
+    }
+
+    private void stopLiveRefresh() {
+        if (liveRefresh != null) liveRefresh.stop();
+        if (donor != null) AlertDispatcher.removeObserver(donor);
+    }
+
+    /** Cheap fingerprint of request/user state so the live timer rebuilds only on real change. */
+    private String dataSignature() {
+        StringBuilder sb = new StringBuilder();
+        for (BloodRequest r : Store.getRequests()) {
+            sb.append(r.getId()).append('|').append(r.getStatus()).append('|')
+              .append(r.acceptedCount()).append('|').append(r.alertedCount()).append('|');
+            for (java.util.Map.Entry<String, BloodRequest.Response> e : r.responsesSnapshot().entrySet())
+                sb.append(e.getKey()).append(':').append(e.getValue()).append(',');
+            sb.append(';');
+        }
+        for (User u : Store.getUsers())
+            sb.append(u.getId()).append(':').append(u.getName()).append(':')
+              .append(u.getPhone()).append(':').append(u.getDistrict()).append(',');
+        return sb.toString();
     }
 
     /** Blood group shared by donor and recipient accounts. */
@@ -791,6 +828,9 @@ public class Dashboard extends JFrame {
 
     /** Rebuilds the in-app pending alert list (no pop-ups). */
     public void refreshAlerts() {
+        String selected = pendingList.getSelectedValue();
+        String selectedId = selected == null ? null : selected.split("  ")[0];
+
         pendingModel.clear();
         pendingById.clear();
         if (donor == null) {
@@ -812,8 +852,16 @@ public class Dashboard extends JFrame {
                 req.getRecipientName()));
         }
         statAlertCount.setText(String.valueOf(alertCount));
-        if (pendingModel.isEmpty())
-            pendingModel.addElement("No emergency alerts near you right now.");
+        if (pendingModel.isEmpty()) {
+            pendingModel.addElement("No emergency alerts in your district right now.");
+        } else if (selectedId != null) {
+            for (int i = 0; i < pendingModel.size(); i++) {
+                if (pendingModel.get(i).startsWith(selectedId + "  ")) {
+                    pendingList.setSelectedIndex(i);
+                    break;
+                }
+            }
+        }
     }
 
     private void actOnSelected(boolean accept) {

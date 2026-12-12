@@ -31,7 +31,7 @@ redgrid/
                 BloodGroup (ABO/Rh compatibility), BloodRequest, DonationRecord,
                 EligibilityValidator (90-day rule)
   service/      Store (registry + auth + save), MatchingEngine,
-                AlertDispatcher (daemon thread → donor pop-ups)
+                AlertDispatcher (daemon thread → in-app donor alert refresh)
   persistence/  FilePersistenceManager (users.dat / requests.dat / records.dat)
   ui/           Theme (deck tokens: paper #F4EFEB, surface, ink, accent #E2574C),
                 LoginFrame, RecipientConsole, DonorHub, AdminConsole
@@ -43,8 +43,11 @@ redgrid/
 2. Instance 2 → register **Recipient** (district Dhaka, group A+), log in.
 3. Recipient: broadcast an urgent request — compatible, eligible donors are matched
    (ABO/Rh + district + 90-day cooldown) and alerted.
-4. Donor window: emergency alert pop-up → **Accept**. The donation is logged, the
-   donor enters the 90-day rest period, and the request auto-fulfils when enough bags are covered.
+4. Donor window: the alert list refreshes live → **Accept**. The donor immediately
+   sees the patient's name, phone and hospital address; the recipient's dashboard
+   live-updates with the accepting donor's name, phone and address. The donation is
+   logged, the donor enters the 90-day rest period, and the request auto-fulfils when
+   enough bags are covered.
 5. Admin console: audit users, monitor requests, view the donation log.
 
 Data lives in `./data/*.dat` (created at runtime).
