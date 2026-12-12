@@ -180,6 +180,15 @@ public final class Store {
 
     // ---------- auth ----------
 
+    /** True when an account with this id or phone exists (for a clearer login error). */
+    public static boolean accountExists(String idOrPhone) {
+        if (idOrPhone == null || idOrPhone.isBlank()) return false;
+        for (User u : users) {
+            if (u.getId().equalsIgnoreCase(idOrPhone) || u.getPhone().equals(idOrPhone)) return true;
+        }
+        return false;
+    }
+
     /** Verifies credentials and returns the account, or null on failure. */
     public static User verifyCredentials(String idOrPhone, String password) {
         for (User u : users) {

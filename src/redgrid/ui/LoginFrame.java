@@ -1,7 +1,7 @@
 package redgrid.ui;
 
 import redgrid.model.*;
-
+import redgrid.persistence.FilePersistenceManager;
 import redgrid.service.Store;
 
 import javax.swing.*;
@@ -82,9 +82,16 @@ public class LoginFrame extends JFrame {
         JButton register = Theme.button("Register", false);
 
         login.addActionListener(e -> {
-            User u = Store.verifyCredentials(idField.getText().trim(), new String(passField.getPassword()));
+            String idText = idField.getText().trim();
+            String passText = new String(passField.getPassword()).trim();
+            User u = Store.verifyCredentials(idText, passText);
             if (u == null) {
-                ThemeKits.error(this, "Invalid ID/phone or password.");
+                if (!Store.accountExists(idText)) {
+                    ThemeKits.error(this, "No account found for \"" + idText + "\".\n"
+                            + "Click Register to create an account first.");
+                } else {
+                    ThemeKits.error(this, "Wrong password for this account. Please try again.");
+                }
                 return;
             }
             dispose();
@@ -110,8 +117,32 @@ public class LoginFrame extends JFrame {
 
         card.add(Box.createVerticalStrut(10));
         card.add(ThemeKits.row(login, register));
+        card.add(Box.createVerticalStrut(14));
+
+        JLabel hint = Theme.label("New here? Click Register to create an account.",
+                Theme.sans(Font.PLAIN, 12), Theme.MUTED);
+        hint.setAlignmentX(Component.LEFT_ALIGNMENT);
+        card.add(hint);
+        card.add(Box.createVerticalStrut(6));
+
+        JLabel sync = Theme.label(syncStatusText(), Theme.mono(10), syncStatusColor());
+        sync.setAlignmentX(Component.LEFT_ALIGNMENT);
+        card.add(sync);
         card.add(Box.createVerticalGlue());
         return card;
+    }
+
+    /** Tells the user which data source login is checking, so stale/offline data is obvious. */
+    private String syncStatusText() {
+        if (FilePersistenceManager.isLocalMode()) return "● LOCAL MODE — data stays on this computer";
+        return FilePersistenceManager.lastSyncOk()
+                ? "● CONNECTED — synced with the RedGrid server"
+                : "● OFFLINE — using local data; accounts registered elsewhere may be missing";
+    }
+
+    private Color syncStatusColor() {
+        if (FilePersistenceManager.isLocalMode()) return Theme.MUTED;
+        return FilePersistenceManager.lastSyncOk() ? Theme.SUCCESS : Theme.ACCENT;
     }
 
     /** Minimal sign-up: name, phone, password, blood group — then straight in. */

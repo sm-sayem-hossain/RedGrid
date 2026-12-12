@@ -9,3 +9,7 @@ out/
 
 # Tiles cache
 data/tiles/
+
+# Transient sync markers / temp files
+data/*.dirty
+data/*.tmp

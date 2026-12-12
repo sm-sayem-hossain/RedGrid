@@ -20,7 +20,9 @@ public final class Main {
         UIManager.put("ButtonUI", "javax.swing.plaf.basic.BasicButtonUI");
         UIManager.put("OptionPane.messageFont", redgrid.ui.Theme.SANS);
         UIManager.put("OptionPane.buttonFont", redgrid.ui.Theme.SANS);
-        Store.saveAll(); // touch store so files/admin seed exist before UI
+
+        // Load the registry before the login window so its sync status is accurate.
+        Store.getUsers();
 
         SwingUtilities.invokeLater(() -> {
             UIManager.put("OptionPane.background", redgrid.ui.Theme.SURFACE);

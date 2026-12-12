@@ -26,7 +26,16 @@ public final class FilePersistenceManager {
             .connectTimeout(Duration.ofSeconds(4))
             .build();
 
+    /** Whether the last remote request reached the server (for the login status line). */
+    private static volatile boolean lastRemoteOk = false;
+
     static { if (!DIR.exists()) DIR.mkdirs(); }
+
+    /** False after a failed remote read/write, true once the server answers again. */
+    public static boolean lastSyncOk() { return lastRemoteOk; }
+
+    /** True when the app is pinned to local-only storage (no remote server). */
+    public static boolean isLocalMode() { return "local".equalsIgnoreCase(SERVER_URL); }
 
     private FilePersistenceManager() {}
 
@@ -42,11 +51,30 @@ public final class FilePersistenceManager {
         String text = serializeToText(fileName, items);
         byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
         writeLocal(fileName, bytes);
-        writeRemote(fileName, bytes);
+        // If the server write fails, keep a marker so the next startup pushes
+        // this local copy instead of silently overwriting it with stale data.
+        boolean synced = writeRemote(fileName, bytes);
+        setDirty(fileName, !synced);
     }
 
     @SuppressWarnings("unchecked")
     public static <T extends Serializable> List<T> read(String fileName) {
+        // A previous write never reached the server: local is newer. Keep it
+        // and try to flush it up before anything can overwrite it.
+        if (isDirty(fileName)) {
+            File f = new File(DIR, fileName);
+            if (f.exists()) {
+                try {
+                    byte[] local = java.nio.file.Files.readAllBytes(f.toPath());
+                    if (writeRemote(fileName, local)) setDirty(fileName, false);
+                    System.err.println("[RedGrid] keeping unsynced local " + fileName);
+                    return (List<T>) deserializeFromText(fileName, new String(local, StandardCharsets.UTF_8));
+                } catch (IOException ignored) {
+                    // fall through to the normal path
+                }
+            }
+        }
+
         byte[] remote = readRemote(fileName);
         if (remote != null) {
             writeLocal(fileName, remote);
@@ -62,6 +90,23 @@ public final class FilePersistenceManager {
             System.err.println("[RedGrid] could not load " + fileName + ": " + e.getMessage());
             return new ArrayList<>();
         }
+    }
+
+    private static void setDirty(String fileName, boolean dirty) {
+        File marker = new File(DIR, fileName + ".dirty");
+        try {
+            if (dirty) {
+                if (!marker.exists()) marker.createNewFile();
+            } else if (marker.exists()) {
+                marker.delete();
+            }
+        } catch (IOException e) {
+            System.err.println("[RedGrid] could not update dirty marker for " + fileName + ": " + e.getMessage());
+        }
+    }
+
+    private static boolean isDirty(String fileName) {
+        return new File(DIR, fileName + ".dirty").exists();
     }
 
     // ---------- Text Serialization ----------
@@ -258,15 +303,18 @@ public final class FilePersistenceManager {
                     .GET()
                     .build();
             HttpResponse<byte[]> res = HTTP.send(req, HttpResponse.BodyHandlers.ofByteArray());
+            lastRemoteOk = true;
             if (res.statusCode() == 200) return res.body();
         } catch (Exception e) {
+            lastRemoteOk = false;
             System.err.println("[RedGrid] remote read failed (" + fileName + "), using local: " + e.getMessage());
         }
         return null;
     }
 
-    private static void writeRemote(String fileName, byte[] bytes) {
-        if ("local".equalsIgnoreCase(SERVER_URL)) return;
+    /** Returns true only when the server confirmed the write. */
+    private static boolean writeRemote(String fileName, byte[] bytes) {
+        if ("local".equalsIgnoreCase(SERVER_URL)) return true;
         try {
             HttpRequest req = HttpRequest.newBuilder()
                     .uri(URI.create(SERVER_URL + "/data?file=" + fileName))
@@ -274,9 +322,16 @@ public final class FilePersistenceManager {
                     .header("Content-Type", "text/plain; charset=utf-8")
                     .POST(HttpRequest.BodyPublishers.ofByteArray(bytes))
                     .build();
-            HTTP.send(req, HttpResponse.BodyHandlers.discarding());
+            HttpResponse<Void> res = HTTP.send(req, HttpResponse.BodyHandlers.discarding());
+            lastRemoteOk = res.statusCode() >= 200 && res.statusCode() < 300;
+            if (!lastRemoteOk) {
+                System.err.println("[RedGrid] remote write rejected (" + fileName + "): HTTP " + res.statusCode());
+            }
+            return lastRemoteOk;
         } catch (Exception e) {
+            lastRemoteOk = false;
             System.err.println("[RedGrid] remote write failed (" + fileName + "): " + e.getMessage());
+            return false;
         }
     }
 
