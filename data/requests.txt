@@ -1,0 +1,13 @@
+id=RQ-0001
+recipientId=U-0001
+recipientName=01610288868
+bloodGroup=O_POS
+bags=1
+hospital=Bandar general hospital
+district=Narayanganj
+urgent=true
+status=FULFILLED
+lat=23.63366
+lng=90.496482
+responses=U-0002:ACCEPTED
+---
