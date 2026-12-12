@@ -502,36 +502,43 @@ public class Dashboard extends JFrame {
         submit.setPreferredSize(new Dimension(240, 46));
 
         submit.addActionListener(e -> {
-            if (group.getSelectedIndex() <= 0) {
-                ThemeKits.error(this, "Please select a valid blood group.");
-                return;
-            }
+            try {
+                if (group.getSelectedIndex() <= 0) {
+                    ThemeKits.error(this, "Please select a valid blood group.");
+                    return;
+                }
 
-            redgrid.model.location.Address addr = addressSelector.getSelectedAddress();
-            if (addr.getDistrict().isEmpty()) {
-                ThemeKits.error(this, "Please select a district.");
-                return;
-            }
-            if (addr.getUpazila().isEmpty()) {
-                ThemeKits.error(this, "Please select an upazila / thana.");
-                return;
-            }
-            if (addr.getHospitalOrDetail().isEmpty()) {
-                ThemeKits.error(this, "Please enter the hospital or clinic name.");
-                return;
-            }
+                redgrid.model.location.Address addr = addressSelector.getSelectedAddress();
+                if (addr.getDistrict().isEmpty()) {
+                    ThemeKits.error(this, "Please select a district.");
+                    return;
+                }
+                if (addr.getUpazila().isEmpty()) {
+                    ThemeKits.error(this, "Please select an upazila / thana.");
+                    return;
+                }
+                if (addr.getHospitalOrDetail().isEmpty()) {
+                    ThemeKits.error(this, "Please enter the hospital or clinic name.");
+                    return;
+                }
 
-            BloodGroup bg = BloodGroup.fromLabel((String) group.getSelectedItem());
-            int n = (Integer) bags.getValue();
-            redgrid.model.location.District d = addressSelector.getSelectedDistrict();
-            GeoPoint geo = (d != null && d.getLat() != 0) ? new GeoPoint(d.getLat(), d.getLon()) : me.getLocation();
+                BloodGroup bg = BloodGroup.fromLabel((String) group.getSelectedItem());
+                int n = (Integer) bags.getValue();
+                redgrid.model.location.District d = addressSelector.getSelectedDistrict();
+                GeoPoint geo = (d != null && d.getLat() != 0) ? new GeoPoint(d.getLat(), d.getLon()) : me.getLocation();
 
-            BloodRequest req = Store.createRequest(me, bg, n, addr, geo, urgent.isSelected());
-            int matched = req.alertedCount();
-            ThemeKits.info(this, "Request " + req.getId() + " broadcasted successfully!\nAlerted "
-                    + matched + " eligible donor" + (matched == 1 ? "" : "s")
-                    + " in " + addr.getDistrict() + ".");
-            refreshRequests();
+                BloodRequest req = Store.createRequest(me, bg, n, addr, geo, urgent.isSelected());
+                int matched = req.alertedCount();
+                ThemeKits.info(this, "Request " + req.getId() + " broadcasted successfully!\nAlerted "
+                        + matched + " eligible donor" + (matched == 1 ? "" : "s")
+                        + " in " + addr.getDistrict() + ".");
+                refreshRequests();
+            } catch (Throwable t) {
+                // Never fail silently: surface the real reason to the user.
+                t.printStackTrace();
+                ThemeKits.error(this, "Could not broadcast the request.\n\n"
+                        + t.getClass().getSimpleName() + ": " + t.getMessage());
+            }
         });
 
         JPanel form = ThemeKits.card("Emergency Blood Request");
