@@ -31,6 +31,7 @@ public class Dashboard extends JFrame {
     private final JLabel statDonorStatus = Theme.label("", Theme.sans(Font.BOLD, 16), Theme.INK);
     private final JLabel statDonorSubtitle = Theme.label("", Theme.mono(11), Theme.MUTED);
     private final JLabel statAlertCount = Theme.label("0", Theme.display(Font.BOLD, 22), Theme.ACCENT);
+    private final JLabel statAcceptedDonorCount = Theme.label("0", Theme.display(Font.BOLD, 22), Theme.ACCENT);
     private final JLabel statReqCount = Theme.label("0", Theme.display(Font.BOLD, 22), Theme.INK);
     private final JLabel statReqSubtitle = Theme.label("No active requests", Theme.mono(11), Theme.MUTED);
 
@@ -168,13 +169,18 @@ public class Dashboard extends JFrame {
         statsGrid.setAlignmentX(Component.LEFT_ALIGNMENT);
         statsGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 115));
 
-        JPanel donorCard = createMetricCard("DONOR PROFILE", statDonorStatus, statDonorSubtitle);
-        JPanel alertCountCard = createMetricCard("ACTIVE ALERTS IN YOUR DISTRICT", statAlertCount,
-                Theme.label("Matching donors in your district", Theme.mono(11), Theme.MUTED));
+        JPanel profileCard = createMetricCard(
+                donor != null ? "DONOR PROFILE" : "RECIPIENT PROFILE",
+                statDonorStatus, statDonorSubtitle);
+        JPanel middleCard = donor != null
+                ? createMetricCard("ACTIVE ALERTS IN YOUR DISTRICT", statAlertCount,
+                        Theme.label("Matching donors in your district", Theme.mono(11), Theme.MUTED))
+                : createMetricCard("DONORS COMING TO HELP", statAcceptedDonorCount,
+                        Theme.label("Accepted your requests", Theme.mono(11), Theme.MUTED));
         JPanel reqCountCard = createMetricCard("MY BLOOD REQUESTS", statReqCount, statReqSubtitle);
 
-        statsGrid.add(donorCard);
-        statsGrid.add(alertCountCard);
+        statsGrid.add(profileCard);
+        statsGrid.add(middleCard);
         statsGrid.add(reqCountCard);
 
         body.add(statsGrid);
@@ -405,8 +411,10 @@ public class Dashboard extends JFrame {
         myRequests.clear();
         myReqById.clear();
         int openCount = 0;
+        int totalCount = 0;
         for (BloodRequest r : Store.getRequests()) {
             if (!r.getRecipientId().equals(me.getId())) continue;
+            totalCount++;
             if (r.getStatus() == BloodRequest.Status.OPEN) openCount++;
             String flag = r.isUrgent() ? "URGENT" : "NORMAL";
             String row = String.format("%s [%s] %s x%d  %s | %s (%d/%d)",
@@ -418,10 +426,10 @@ public class Dashboard extends JFrame {
         if (myRequests.isEmpty()) {
             myRequests.addElement("No requests posted by you.");
             statReqCount.setText("0");
-            statReqSubtitle.setText("No open requests");
+            statReqSubtitle.setText("No requests posted yet");
         } else {
-            statReqCount.setText(String.valueOf(openCount));
-            statReqSubtitle.setText(openCount + " open request(s)");
+            statReqCount.setText(String.valueOf(totalCount));
+            statReqSubtitle.setText(openCount + " open");
         }
         refreshContacts();
     }
@@ -429,14 +437,17 @@ public class Dashboard extends JFrame {
     /** Rebuilds both contact cards: my accepted donors and the patients I accepted. */
     private void refreshContacts() {
         myAcceptedDonors.clear();
+        java.util.Set<String> acceptedDonorIds = new java.util.LinkedHashSet<>();
         for (BloodRequest r : Store.getRequests()) {
             if (!r.getRecipientId().equals(me.getId())) continue;
             if (r.getStatus() == BloodRequest.Status.CLOSED) continue;
             for (Donor d : Store.acceptedDonors(r)) {
+                acceptedDonorIds.add(d.getId());
                 myAcceptedDonors.addElement(String.format("%s  ·  %s  ·  %s  ·  %s",
                     r.getId(), d.getName(), d.getPhone(), contactAddress(d)));
             }
         }
+        statAcceptedDonorCount.setText(String.valueOf(acceptedDonorIds.size()));
         if (myAcceptedDonors.isEmpty())
             myAcceptedDonors.addElement("No donor has accepted your requests yet.");
 
