@@ -251,15 +251,14 @@ public final class Store {
      * at request-creation time.
      */
     public static void syncAlertsFor(Donor donor) {
-        if (!donor.isAvailableAsDonor() || donor.getLocation() == null) return;
+        if (!donor.isAvailableAsDonor()) return;
         boolean changed = false;
         for (BloodRequest req : requests) {
             if (req.getStatus() != BloodRequest.Status.OPEN) continue;
             if (req.getRecipientId().equals(donor.getId())) continue;
-            if (req.getLocation() == null) continue;
             if (!MatchingEngine.evaluateABO_Rh(donor.getBloodGroup(), req.getBloodGroup())) continue;
             if (!donor.isEligible()) continue;
-            if (donor.getLocation().distanceKm(req.getLocation()) > MatchingEngine.ALERT_RADIUS_KM) continue;
+            if (!MatchingEngine.sameDistrict(donor, req)) continue;
             if (!req.hasAlert(donor.getId())) {
                 req.addAlertedDonor(donor.getId());
                 changed = true;

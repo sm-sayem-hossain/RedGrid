@@ -128,8 +128,8 @@ public class Dashboard extends JFrame {
         statsGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 115));
 
         JPanel donorCard = createMetricCard("DONOR PROFILE", statDonorStatus, statDonorSubtitle);
-        JPanel alertCountCard = createMetricCard("ACTIVE ALERTS NEAR YOU", statAlertCount,
-                Theme.label("Within 25 km of you", Theme.mono(11), Theme.MUTED));
+        JPanel alertCountCard = createMetricCard("ACTIVE ALERTS IN YOUR DISTRICT", statAlertCount,
+                Theme.label("Matching donors in your district", Theme.mono(11), Theme.MUTED));
         JPanel reqCountCard = createMetricCard("MY BLOOD REQUESTS", statReqCount, statReqSubtitle);
 
         statsGrid.add(donorCard);
@@ -140,7 +140,7 @@ public class Dashboard extends JFrame {
         body.add(Box.createVerticalStrut(20));
 
         // 2. Urgent Live Alerts Section
-        JPanel alertsCard = ThemeKits.card("EMERGENCY REQUESTS NEAR YOU");
+        JPanel alertsCard = ThemeKits.card("EMERGENCY REQUESTS IN YOUR DISTRICT");
         alertsCard.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         pendingList.setFont(Theme.mono(12));
@@ -256,10 +256,11 @@ public class Dashboard extends JFrame {
             return;
         }
 
-        if (donor.getLocation() == null) {
-            statDonorStatus.setText(donor.getBloodGroup().label() + " · Location Needed");
+        if (donor.getDistrict() == null || donor.getDistrict().isBlank()
+                || "—".equals(donor.getDistrict())) {
+            statDonorStatus.setText(donor.getBloodGroup().label() + " · District Needed");
             statDonorStatus.setForeground(Theme.ACCENT);
-            statDonorSubtitle.setText("Set your location in Profile");
+            statDonorSubtitle.setText("Set your district in Profile");
             return;
         }
 
@@ -699,14 +700,12 @@ public class Dashboard extends JFrame {
             if (req.responseOf(donor.getId()) != BloodRequest.Response.PENDING) continue;
             if (!donor.isAvailableAsDonor() || !donor.isEligible()) continue;
             if (!MatchingEngine.evaluateABO_Rh(donor.getBloodGroup(), req.getBloodGroup())) continue;
-            if (donor.getLocation() == null || req.getLocation() == null) continue;
-            double km = MatchingEngine.distanceKm(donor, req);
-            if (km > MatchingEngine.ALERT_RADIUS_KM) continue;
+            if (!MatchingEngine.sameDistrict(donor, req)) continue;
             pendingById.put(req.getId(), req);
             alertCount++;
-            pendingModel.addElement(String.format("%s  %s%s x%d  %s, %s  ·  %.1f km  ·  %s",
+            pendingModel.addElement(String.format("%s  %s%s x%d  %s, %s  ·  %s",
                 req.getId(), req.isUrgent() ? "URGENT " : "", req.getBloodGroup(),
-                req.getBags(), req.getHospital(), req.getDistrict(), km,
+                req.getBags(), req.getHospital(), req.getDistrict(),
                 req.getRecipientName()));
         }
         statAlertCount.setText(String.valueOf(alertCount));
@@ -745,9 +744,8 @@ public class Dashboard extends JFrame {
             refreshStatus();
             return;
         }
-        double km = MatchingEngine.distanceKm(donor, req);
-        alertLog.add(0, String.format("ACCEPTED   %s  %s x%d  %s (%.1f km)",
-            req.getId(), req.getBloodGroup(), req.getBags(), req.getHospital(), km));
+        alertLog.add(0, String.format("ACCEPTED   %s  %s x%d  %s",
+            req.getId(), req.getBloodGroup(), req.getBags(), req.getHospital()));
         refreshAlerts();
         refreshStatus();
         refreshRequests();
