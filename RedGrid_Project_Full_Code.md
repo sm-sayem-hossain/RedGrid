@@ -11,6 +11,7 @@ RedGrid/
 ├── .gitignore
 ├── README.md
 ├── RedGrid.iml
+├── run.bat
 ├── run.sh
 ├── .commandcode/
 │   └── taste/
@@ -305,9 +306,42 @@ _Lines: 11 · Bytes: 423_
 </module>
 ````
 
+### `run.bat`
+
+_Lines: 26 · Bytes: 486_
+
+````text
+@echo off
+setlocal
+cd /d "%~dp0"
+
+where javac >nul 2>&1
+if errorlevel 1 (
+    echo JDK not found. Install JDK 17+ and add its bin folder to PATH.
+    pause
+    exit /b 1
+)
+
+if not exist out mkdir out
+
+(for /r "src" %%f in (*.java) do @echo "%%f") > sources.txt
+javac -encoding UTF-8 -d out @sources.txt
+if errorlevel 1 (
+    echo.
+    echo Build failed.
+    pause
+    exit /b 1
+)
+del sources.txt >nul 2>&1
+
+java -Dfile.encoding=UTF-8 -cp out redgrid.Main
+if errorlevel 1 pause
+endlocal
+````
+
 ### `run.sh`
 
-_Lines: 7 · Bytes: 177_
+_Lines: 7 · Bytes: 215_
 
 ````bash
 #!/bin/zsh
@@ -315,15 +349,15 @@ _Lines: 7 · Bytes: 177_
 cd "$(dirname "$0")"
 rm -rf out
 mkdir -p out
-javac -d out $(find src -name '*.java') || exit 1
-java -cp out redgrid.Main
+javac -encoding UTF-8 -d out $(find src -name '*.java') || exit 1
+java -Dfile.encoding=UTF-8 -cp out redgrid.Main
 ````
 
 ## Folder: `.commandcode/taste/`
 
 ### `.commandcode/taste/taste.md`
 
-_Lines: 10 · Bytes: 2668_
+_Lines: 11 · Bytes: 3032_
 
 ````markdown
 - Prefers responses in Bangla written in Bangla (Bengali) script, not romanized/transliterated Bangla. Confidence: 0.9
@@ -335,6 +369,7 @@ _Lines: 10 · Bytes: 2668_
 - Prefers genuinely flat, borderless form controls: visible outlines/hairline frames around inputs and dropdowns are unwanted — the control should read as plain text plus an affordance (e.g. chevron) blended into the card surface. Confidence: 0.6
 - Judges a project by whether real users can actually use it over the network, not whether it runs on his own machine: "locally চললে কোনো লাভ নাই", so he wants it live on his VPS (small user base, ~10–12 people is fine) and is willing to have the VPS/Linux set up to get there. Confidence: 0.75
 - Expects UI labels and numbers to reflect the actual user state and real stored data, not hardcoded/generic placeholders: he will point at a screenshot where everyone is labeled "DONOR PROFILE" ("sobai donor na") or a stat is a fixed 0, and wants those computed live per role and re-verified against real records. Confidence: 0.65
+- For project documentation/snapshots, wants one single self-contained Markdown file: folder/file tree first, then the verbatim (copy-pasted) code of every file grouped by folder — "file thakbe ekta single file o miss hbe na" — while huge datasets (e.g. bulk geo JSON) should be explained by format + example records instead of dumped in full. Confidence: 0.6
 - Matches engineering rigor to project scale: for a basic university lab project, don't push production-grade security hardening (password hashing, deserialization safety) — fix the actual business logic bugs instead, and fix all of them rather than stopping to ask which one to start with. Confidence: 0.85
 ````
 
@@ -561,7 +596,7 @@ _Geo dataset with 495 records — format and a sample record are documented in *
 
 ### `data/records.txt`
 
-_Lines: 9 · Bytes: 165_
+_Lines: 18 · Bytes: 317_
 
 ````text
 id=DN-0001
@@ -573,11 +608,20 @@ hospital=Bandar general hospital
 district=Narayanganj
 date=2026-12-12
 ---
+id=DN-0002
+donorId=U-0002
+donorName=01560023324
+recipientName=01610288868
+bloodGroup=O_POS
+hospital=khulna hospital
+district=Khulna
+date=2026-12-12
+---
 ````
 
 ### `data/requests.txt`
 
-_Lines: 13 · Bytes: 220_
+_Lines: 26 · Bytes: 428_
 
 ````text
 id=RQ-0001
@@ -593,11 +637,24 @@ lat=23.63366
 lng=90.496482
 responses=U-0002:ACCEPTED
 ---
+id=RQ-0002
+recipientId=U-0001
+recipientName=01610288868
+bloodGroup=O_POS
+bags=1
+hospital=khulna hospital
+district=Khulna
+urgent=true
+status=FULFILLED
+lat=22.815774
+lng=89.568679
+responses=U-0002:ACCEPTED
+---
 ````
 
 ### `data/users.txt`
 
-_Lines: 29 · Bytes: 412_
+_Lines: 39 · Bytes: 566_
 
 ````text
 role=ADMIN
@@ -622,12 +679,22 @@ id=U-0002
 name=01560023324
 phone=01560023324
 password=01560023324
-district=Narayanganj
+district=Khulna
 bloodGroup=O_POS
-lastDonation=
+lastDonation=2026-12-12
 availableAsDonor=true
-lat=23.63366
-lng=90.496482
+lat=22.815774
+lng=89.568679
+---
+role=DONOR
+id=U-0003
+name=01444444444
+phone=01444444444
+password=01444444444
+district=—
+bloodGroup=O_NEG
+lastDonation=
+availableAsDonor=false
 ---
 ````
 
