@@ -1767,7 +1767,7 @@ public class Upazila implements Serializable {
 
 ### `src/redgrid/persistence/FilePersistenceManager.java`
 
-_Lines: 419 · Bytes: 19493_
+_Lines: 419 · Bytes: 19495_
 
 ````java
 package redgrid.persistence;
@@ -1796,7 +1796,7 @@ public final class FilePersistenceManager {
     private static final String DEFAULT_SERVER = "https://5000-agrgd4tojxxomdkgbhvrd26e4u.instabox.tech";
     private static final String SERVER_URL = resolveServerUrl();
     private static final HttpClient HTTP = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(2))
+            .connectTimeout(Duration.ofSeconds(6))
             .build();
 
     /** Whether the last remote request reached the server (for the login status line). */
@@ -2114,7 +2114,7 @@ public final class FilePersistenceManager {
         try {
             HttpRequest req = HttpRequest.newBuilder()
                     .uri(URI.create(SERVER_URL + "/data?file=" + fileName))
-                    .timeout(Duration.ofSeconds(4))
+                    .timeout(Duration.ofSeconds(10))
                     .GET()
                     .build();
             HttpResponse<byte[]> res = HTTP.send(req, HttpResponse.BodyHandlers.ofByteArray());
@@ -2135,7 +2135,7 @@ public final class FilePersistenceManager {
         try {
             HttpRequest req = HttpRequest.newBuilder()
                     .uri(URI.create(SERVER_URL + "/data?file=" + fileName))
-                    .timeout(Duration.ofSeconds(4))
+                    .timeout(Duration.ofSeconds(10))
                     .header("Content-Type", "text/plain; charset=utf-8")
                     .POST(HttpRequest.BodyPublishers.ofByteArray(bytes))
                     .build();
