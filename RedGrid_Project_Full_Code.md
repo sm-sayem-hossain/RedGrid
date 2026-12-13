@@ -29,11 +29,8 @@ RedGrid/
 │   │   ├── unions.json
 │   │   └── upazilas.json
 │   ├── records.txt
-│   ├── records.txt.dirty
 │   ├── requests.txt
-│   ├── requests.txt.dirty
-│   ├── users.txt
-│   └── users.txt.dirty
+│   └── users.txt
 ├── skills/
 │   └── system/
 │       └── run-workflow/
@@ -633,14 +630,6 @@ date=2026-12-13
 ---
 ````
 
-### `data/records.txt.dirty`
-
-_Lines: 1 · Bytes: 0_
-
-````text
-
-````
-
 ### `data/requests.txt`
 
 _Lines: 63 · Bytes: 1016_
@@ -711,14 +700,6 @@ responses=U-0006:ACCEPTED
 ---
 ````
 
-### `data/requests.txt.dirty`
-
-_Lines: 1 · Bytes: 0_
-
-````text
-
-````
-
 ### `data/users.txt`
 
 _Lines: 34 · Bytes: 506_
@@ -758,14 +739,6 @@ password=01611111111
 district=—
 bloodGroup=O_NEG
 ---
-````
-
-### `data/users.txt.dirty`
-
-_Lines: 1 · Bytes: 0_
-
-````text
-
 ````
 
 ## Folder: `skills/system/run-workflow/`
