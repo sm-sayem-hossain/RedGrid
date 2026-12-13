@@ -37,3 +37,21 @@ bloodGroup=O_NEG
 lastDonation=
 availableAsDonor=false
 ---
+role=DONOR
+id=U-0004
+name=Muslima
+phone=01784598972
+password=mumo12345
+district=—
+bloodGroup=O_NEG
+lastDonation=
+availableAsDonor=false
+---
+role=RECIPIENT
+id=U-0005
+name=Muftasim Fuad
+phone=01621114545
+password=0162114545
+district=—
+bloodGroup=O_NEG
+---

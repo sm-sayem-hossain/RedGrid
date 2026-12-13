@@ -1,4 +1,6 @@
 - Prefers responses in Bangla written in Bangla (Bengali) script, not romanized/transliterated Bangla. Confidence: 0.9
+- For unfamiliar code concepts or syntax, prefers clear, beginner-friendly explanations that unpack what each part means rather than relying on technical terminology alone. Confidence: 0.75
+- When learning an unfamiliar codebase, prefers a serial, dependency-aware reading order that says which file to read next. Confidence: 0.8
 - Wants multi-part work delivered incrementally: one fix per commit, each committed and pushed to GitHub immediately without asking first, rather than one batch commit at the end or awaiting confirmation. Confidence: 0.85
 - Expects desktop UI layouts to stay usable at any window size: content must reflow/shrink instead of getting clipped when the window is made smaller (min sizes + scrollable panels), and labels/buttons must not truncate. Confidence: 0.7
 - Prefers compact UI chrome, but achieved by restructuring rather than shrinking: when a layout wastes vertical space, merge the stacked rows (e.g. header + tab bar) into one horizontal, website-style navbar — "evabe na" when the assistant merely shrank fonts/buttons instead of merging rows. Confidence: 0.75

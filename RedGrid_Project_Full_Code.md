@@ -310,7 +310,7 @@ _Lines: 11 · Bytes: 423_
 
 _Lines: 26 · Bytes: 486_
 
-````text
+````bat
 @echo off
 setlocal
 cd /d "%~dp0"
@@ -357,10 +357,12 @@ java -Dfile.encoding=UTF-8 -cp out redgrid.Main
 
 ### `.commandcode/taste/taste.md`
 
-_Lines: 11 · Bytes: 3032_
+_Lines: 13 · Bytes: 3362_
 
 ````markdown
 - Prefers responses in Bangla written in Bangla (Bengali) script, not romanized/transliterated Bangla. Confidence: 0.9
+- For unfamiliar code concepts or syntax, prefers clear, beginner-friendly explanations that unpack what each part means rather than relying on technical terminology alone. Confidence: 0.75
+- When learning an unfamiliar codebase, prefers a serial, dependency-aware reading order that says which file to read next. Confidence: 0.8
 - Wants multi-part work delivered incrementally: one fix per commit, each committed and pushed to GitHub immediately without asking first, rather than one batch commit at the end or awaiting confirmation. Confidence: 0.85
 - Expects desktop UI layouts to stay usable at any window size: content must reflow/shrink instead of getting clipped when the window is made smaller (min sizes + scrollable panels), and labels/buttons must not truncate. Confidence: 0.7
 - Prefers compact UI chrome, but achieved by restructuring rather than shrinking: when a layout wastes vertical space, merge the stacked rows (e.g. header + tab bar) into one horizontal, website-style navbar — "evabe na" when the assistant merely shrank fonts/buttons instead of merging rows. Confidence: 0.75
@@ -621,7 +623,7 @@ date=2026-12-12
 
 ### `data/requests.txt`
 
-_Lines: 26 · Bytes: 428_
+_Lines: 50 · Bytes: 806_
 
 ````text
 id=RQ-0001
@@ -650,11 +652,35 @@ lat=22.815774
 lng=89.568679
 responses=U-0002:ACCEPTED
 ---
+id=RQ-0003
+recipientId=U-0005
+recipientName=Muftasim Fuad
+bloodGroup=O_NEG
+bags=1
+hospital=Ashuganj hospital
+district=Brahmanbaria
+urgent=true
+status=OPEN
+lat=23.9570904
+lng=91.1119286
+---
+id=RQ-0004
+recipientId=U-0005
+recipientName=Muftasim Fuad
+bloodGroup=O_NEG
+bags=1
+hospital=Ashuganj hospital
+district=Brahmanbaria
+urgent=true
+status=OPEN
+lat=23.9570904
+lng=91.1119286
+---
 ````
 
 ### `data/users.txt`
 
-_Lines: 39 · Bytes: 566_
+_Lines: 57 · Bytes: 824_
 
 ````text
 role=ADMIN
@@ -695,6 +721,24 @@ district=—
 bloodGroup=O_NEG
 lastDonation=
 availableAsDonor=false
+---
+role=DONOR
+id=U-0004
+name=Muslima
+phone=01784598972
+password=mumo12345
+district=—
+bloodGroup=O_NEG
+lastDonation=
+availableAsDonor=false
+---
+role=RECIPIENT
+id=U-0005
+name=Muftasim Fuad
+phone=01621114545
+password=0162114545
+district=—
+bloodGroup=O_NEG
 ---
 ````
 
@@ -1723,12 +1767,13 @@ public class Upazila implements Serializable {
 
 ### `src/redgrid/persistence/FilePersistenceManager.java`
 
-_Lines: 371 · Bytes: 17309_
+_Lines: 419 · Bytes: 19493_
 
 ````java
 package redgrid.persistence;
 
 import redgrid.model.*;
+import redgrid.model.location.Address;
 
 import java.io.*;
 import java.net.URI;
@@ -1751,19 +1796,45 @@ public final class FilePersistenceManager {
     private static final String DEFAULT_SERVER = "https://5000-agrgd4tojxxomdkgbhvrd26e4u.instabox.tech";
     private static final String SERVER_URL = resolveServerUrl();
     private static final HttpClient HTTP = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(4))
+            .connectTimeout(Duration.ofSeconds(2))
             .build();
 
     /** Whether the last remote request reached the server (for the login status line). */
     private static volatile boolean lastRemoteOk = false;
+    /** Auto-offline: set after a failed remote call, cleared when the server answers. */
+    private static volatile boolean offline = false;
+    private static volatile long lastRemoteAttempt = 0;
+    private static final long RETRY_INTERVAL_MS = 20_000;
 
     static { if (!DIR.exists()) DIR.mkdirs(); }
 
     /** False after a failed remote read/write, true once the server answers again. */
     public static boolean lastSyncOk() { return lastRemoteOk; }
 
+    /** True when the app is currently using local files only. */
+    public static boolean isOffline() { return offline && !isLocalMode(); }
+
     /** True when the app is pinned to local-only storage (no remote server). */
     public static boolean isLocalMode() { return "local".equalsIgnoreCase(SERVER_URL); }
+
+    /** Offline mode retries the server periodically so it can recover automatically. */
+    private static boolean shouldTryRemote() {
+        if (isLocalMode()) return false;
+        if (!offline) return true;
+        return System.currentTimeMillis() - lastRemoteAttempt >= RETRY_INTERVAL_MS;
+    }
+
+    private static void markRemoteOk() {
+        offline = false;
+        lastRemoteOk = true;
+        lastRemoteAttempt = System.currentTimeMillis();
+    }
+
+    private static void markRemoteOffline() {
+        offline = true;
+        lastRemoteOk = false;
+        lastRemoteAttempt = System.currentTimeMillis();
+    }
 
     private FilePersistenceManager() {}
 
@@ -1860,6 +1931,14 @@ public final class FilePersistenceManager {
                     sb.append("lat=").append(u.getLocation().lat()).append('\n');
                     sb.append("lng=").append(u.getLocation().lon()).append('\n');
                 }
+                if (u.getFullAddress() != null) {
+                    Address a = u.getFullAddress();
+                    sb.append("addrDistrict=").append(safe(a.getDistrict())).append('\n');
+                    sb.append("addrUpazila=").append(safe(a.getUpazila())).append('\n');
+                    sb.append("addrUnion=").append(safe(a.getUnion())).append('\n');
+                    sb.append("addrPostcode=").append(safe(a.getPostcode())).append('\n');
+                    sb.append("addrDetail=").append(safe(a.getHospitalOrDetail())).append('\n');
+                }
                 sb.append("---\n");
             } else if ("requests.txt".equals(fileName) && obj instanceof BloodRequest r) {
                 sb.append("id=").append(safe(r.getId())).append('\n');
@@ -1953,6 +2032,14 @@ public final class FilePersistenceManager {
                 if (m.containsKey("lat") && m.containsKey("lng")) {
                     u.setLocation(new GeoPoint(Double.parseDouble(m.get("lat")), Double.parseDouble(m.get("lng"))));
                 }
+                if (m.containsKey("addrDistrict")) {
+                    u.setFullAddress(new Address(
+                        m.getOrDefault("addrDistrict", ""),
+                        m.getOrDefault("addrUpazila", ""),
+                        m.getOrDefault("addrUnion", ""),
+                        m.getOrDefault("addrPostcode", ""),
+                        m.getOrDefault("addrDetail", "")));
+                }
                 return u;
             } else if ("requests.txt".equals(fileName)) {
                 GeoPoint gp = (m.containsKey("lat") && m.containsKey("lng"))
@@ -2023,42 +2110,47 @@ public final class FilePersistenceManager {
     }
 
     private static byte[] readRemote(String fileName) {
-        if ("local".equalsIgnoreCase(SERVER_URL)) return null;
+        if (!shouldTryRemote()) return null;
         try {
             HttpRequest req = HttpRequest.newBuilder()
                     .uri(URI.create(SERVER_URL + "/data?file=" + fileName))
-                    .timeout(Duration.ofSeconds(5))
+                    .timeout(Duration.ofSeconds(4))
                     .GET()
                     .build();
             HttpResponse<byte[]> res = HTTP.send(req, HttpResponse.BodyHandlers.ofByteArray());
-            lastRemoteOk = true;
+            markRemoteOk();
             if (res.statusCode() == 200) return res.body();
         } catch (Exception e) {
-            lastRemoteOk = false;
-            System.err.println("[RedGrid] remote read failed (" + fileName + "), using local: " + e.getMessage());
+            markRemoteOffline();
+            System.err.println("[RedGrid] offline, using local " + fileName + ": " + e.getMessage());
         }
         return null;
     }
 
     /** Returns true only when the server confirmed the write. */
     private static boolean writeRemote(String fileName, byte[] bytes) {
-        if ("local".equalsIgnoreCase(SERVER_URL)) return true;
+        if (isLocalMode()) return true;
+        // Offline: keep the local copy and a dirty marker; no network delay.
+        if (!shouldTryRemote()) return false;
         try {
             HttpRequest req = HttpRequest.newBuilder()
                     .uri(URI.create(SERVER_URL + "/data?file=" + fileName))
-                    .timeout(Duration.ofSeconds(5))
+                    .timeout(Duration.ofSeconds(4))
                     .header("Content-Type", "text/plain; charset=utf-8")
                     .POST(HttpRequest.BodyPublishers.ofByteArray(bytes))
                     .build();
             HttpResponse<Void> res = HTTP.send(req, HttpResponse.BodyHandlers.discarding());
-            lastRemoteOk = res.statusCode() >= 200 && res.statusCode() < 300;
-            if (!lastRemoteOk) {
+            boolean ok = res.statusCode() >= 200 && res.statusCode() < 300;
+            if (ok) {
+                markRemoteOk();
+            } else {
+                markRemoteOffline();
                 System.err.println("[RedGrid] remote write rejected (" + fileName + "): HTTP " + res.statusCode());
             }
-            return lastRemoteOk;
+            return ok;
         } catch (Exception e) {
-            lastRemoteOk = false;
-            System.err.println("[RedGrid] remote write failed (" + fileName + "): " + e.getMessage());
+            markRemoteOffline();
+            System.err.println("[RedGrid] offline, saved " + fileName + " locally: " + e.getMessage());
             return false;
         }
     }
@@ -2929,7 +3021,7 @@ public final class Store {
 
 ### `src/redgrid/ui/AddressSelectorPanel.java`
 
-_Lines: 213 · Bytes: 7279_
+_Lines: 245 · Bytes: 8543_
 
 ````java
 package redgrid.ui;
@@ -3102,6 +3194,38 @@ public class AddressSelectorPanel extends JPanel {
             postcodeCombo.addItem(p);
         }
         postcodeCombo.setSelectedIndex(0);
+    }
+
+    /** Preselects a saved address (best effort by display name / postcode code). */
+    public void setSelectedAddress(Address address) {
+        if (address == null) return;
+        selectByName(districtCombo, address.getDistrict());
+        selectByName(upazilaCombo, address.getUpazila());
+        selectByName(unionCombo, address.getUnion());
+        selectPostcode(address.getPostcode());
+        if (showHospitalField) hospitalField.setText(address.getHospitalOrDetail());
+    }
+
+    private void selectByName(JComboBox<Object> box, String name) {
+        if (name == null || name.isBlank()) return;
+        for (int i = 0; i < box.getItemCount(); i++) {
+            Object item = box.getItemAt(i);
+            if (item != null && item.toString().equals(name)) {
+                box.setSelectedIndex(i);
+                return;
+            }
+        }
+    }
+
+    private void selectPostcode(String code) {
+        if (code == null || code.isBlank()) return;
+        for (int i = 0; i < postcodeCombo.getItemCount(); i++) {
+            Object item = postcodeCombo.getItemAt(i);
+            if (item instanceof Postcode p && p.getCode().equals(code)) {
+                postcodeCombo.setSelectedIndex(i);
+                return;
+            }
+        }
     }
 
     // ---------- Public Getters ----------
@@ -3305,7 +3429,7 @@ public class AdminConsole extends JFrame {
 
 ### `src/redgrid/ui/Dashboard.java`
 
-_Lines: 932 · Bytes: 43595_
+_Lines: 959 · Bytes: 44596_
 
 ````java
 package redgrid.ui;
@@ -3335,9 +3459,9 @@ public class Dashboard extends JFrame {
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("MMM d, yyyy");
     private static final DateTimeFormatter FMT_TIME = DateTimeFormatter.ofPattern("MMM d, HH:mm");
 
-    private final User me;
+    private User me;
     /** Non-null only when this account is a Donor; recipients get no alerts. */
-    private final Donor donor;
+    private Donor donor;
     private final JLabel statDonorStatus = Theme.label("", Theme.sans(Font.BOLD, 16), Theme.INK);
     private final JLabel statDonorSubtitle = Theme.label("", Theme.mono(11), Theme.MUTED);
     private final JLabel statAlertCount = Theme.label("0", Theme.display(Font.BOLD, 22), Theme.ACCENT);
@@ -3405,6 +3529,7 @@ public class Dashboard extends JFrame {
             String sig = dataSignature();
             if (sig.equals(lastDataSignature)) return;
             lastDataSignature = sig;
+            reloadIdentity();
             refreshStatus();
             refreshRequests();
             if (donor != null) refreshAlerts();
@@ -3438,6 +3563,17 @@ public class Dashboard extends JFrame {
             sb.append(u.getId()).append(':').append(u.getName()).append(':')
               .append(u.getPhone()).append(':').append(u.getDistrict()).append(',');
         return sb.toString();
+    }
+
+    /**
+     * Re-resolves this account from the Store. A sync reload replaces every
+     * user object, so the dashboard must not keep writing to the old instance.
+     */
+    private void reloadIdentity() {
+        User fresh = Store.findById(me.getId());
+        if (fresh == null) return;
+        me = fresh;
+        donor = fresh instanceof Donor d ? d : null;
     }
 
     /** Blood group shared by donor and recipient accounts. */
@@ -3659,6 +3795,7 @@ public class Dashboard extends JFrame {
     }
 
     private void refreshStatus() {
+        reloadIdentity();
         if (donor == null) {
             statDonorStatus.setText(myBloodGroup().label() + " · Recipient Account");
             statDonorStatus.setForeground(Theme.INK);
@@ -3718,6 +3855,7 @@ public class Dashboard extends JFrame {
     }
 
     private void refreshRequests() {
+        reloadIdentity();
         myRequests.clear();
         myReqById.clear();
         int openCount = 0;
@@ -3788,11 +3926,15 @@ public class Dashboard extends JFrame {
 
     /** Closes the request selected in the recipient's own-request list. */
     private void closeSelectedRequest() {
+        reloadIdentity();
         String selected = myReqList.getSelectedValue();
         BloodRequest req = selected == null ? null : myReqById.get(selected);
         if (req == null) {
             ThemeKits.error(this, "Select one of your open requests first.");
             return;
+        }
+        for (BloodRequest fresh : Store.getRequests()) {
+            if (fresh.getId().equals(req.getId())) { req = fresh; break; }
         }
         String err = Store.closeRequest(req, me);
         if (err != null) { ThemeKits.error(this, err); return; }
@@ -3824,6 +3966,7 @@ public class Dashboard extends JFrame {
 
         submit.addActionListener(e -> {
             try {
+                reloadIdentity();
                 if (group.getSelectedIndex() <= 0) {
                     ThemeKits.error(this, "Please select a valid blood group.");
                     return;
@@ -4016,10 +4159,12 @@ public class Dashboard extends JFrame {
 
         // Switch to Edit Mode
         editBtn.addActionListener(e -> {
+            reloadIdentity();
             nameField.setText(me.getName());
             phoneField.setText(me.getPhone());
             bloodCombo.setSelectedItem(myBloodGroup().label());
             if (donorToggle != null) donorToggle.setSelected(donor.isAvailableAsDonor());
+            if (me.getFullAddress() != null) addressSelector.setSelectedAddress(me.getFullAddress());
             cardLayout.show(container, "edit");
         });
 
@@ -4028,6 +4173,7 @@ public class Dashboard extends JFrame {
 
         // Save
         saveBtn.addActionListener(e -> {
+            reloadIdentity();
             String newName = nameField.getText().trim();
             String newPhone = phoneField.getText().trim();
             if (newName.isEmpty()) {
@@ -4156,6 +4302,7 @@ public class Dashboard extends JFrame {
 
     /** Rebuilds the in-app pending alert list (no pop-ups). */
     public void refreshAlerts() {
+        reloadIdentity();
         String selected = pendingList.getSelectedValue();
         String selectedId = selected == null ? null : selected.split("  ")[0];
 
@@ -4193,11 +4340,15 @@ public class Dashboard extends JFrame {
     }
 
     private void actOnSelected(boolean accept) {
+        reloadIdentity();
         if (donor == null) return;
         String id = pendingList.getSelectedValue();
         if (id == null) { ThemeKits.error(this, "Select an alert from the list first."); return; }
         BloodRequest req = pendingById.get(id.split("  ")[0]);
         if (req == null) return;
+        for (BloodRequest fresh : Store.getRequests()) {
+            if (fresh.getId().equals(req.getId())) { req = fresh; break; }
+        }
 
         if (!accept) {
             String err = Store.setResponse(req, donor, BloodRequest.Response.DECLINED);
@@ -4244,7 +4395,7 @@ public class Dashboard extends JFrame {
 
 ### `src/redgrid/ui/LoginFrame.java`
 
-_Lines: 201 · Bytes: 8096_
+_Lines: 201 · Bytes: 8089_
 
 ````java
 package redgrid.ui;
@@ -4386,7 +4537,7 @@ public class LoginFrame extends JFrame {
         if (FilePersistenceManager.isLocalMode()) return "● LOCAL MODE — data stays on this computer";
         return FilePersistenceManager.lastSyncOk()
                 ? "● CONNECTED — synced with the RedGrid server"
-                : "● OFFLINE — using local data; accounts registered elsewhere may be missing";
+                : "● OFFLINE — using local files; changes sync when the server returns";
     }
 
     private Color syncStatusColor() {
