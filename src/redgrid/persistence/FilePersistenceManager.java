@@ -1,6 +1,7 @@
 package redgrid.persistence;
 
 import redgrid.model.*;
+import redgrid.model.location.Address;
 
 import java.io.*;
 import java.net.URI;
@@ -23,19 +24,45 @@ public final class FilePersistenceManager {
     private static final String DEFAULT_SERVER = "https://5000-agrgd4tojxxomdkgbhvrd26e4u.instabox.tech";
     private static final String SERVER_URL = resolveServerUrl();
     private static final HttpClient HTTP = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(4))
+            .connectTimeout(Duration.ofSeconds(2))
             .build();
 
     /** Whether the last remote request reached the server (for the login status line). */
     private static volatile boolean lastRemoteOk = false;
+    /** Auto-offline: set after a failed remote call, cleared when the server answers. */
+    private static volatile boolean offline = false;
+    private static volatile long lastRemoteAttempt = 0;
+    private static final long RETRY_INTERVAL_MS = 20_000;
 
     static { if (!DIR.exists()) DIR.mkdirs(); }
 
     /** False after a failed remote read/write, true once the server answers again. */
     public static boolean lastSyncOk() { return lastRemoteOk; }
 
+    /** True when the app is currently using local files only. */
+    public static boolean isOffline() { return offline && !isLocalMode(); }
+
     /** True when the app is pinned to local-only storage (no remote server). */
     public static boolean isLocalMode() { return "local".equalsIgnoreCase(SERVER_URL); }
+
+    /** Offline mode retries the server periodically so it can recover automatically. */
+    private static boolean shouldTryRemote() {
+        if (isLocalMode()) return false;
+        if (!offline) return true;
+        return System.currentTimeMillis() - lastRemoteAttempt >= RETRY_INTERVAL_MS;
+    }
+
+    private static void markRemoteOk() {
+        offline = false;
+        lastRemoteOk = true;
+        lastRemoteAttempt = System.currentTimeMillis();
+    }
+
+    private static void markRemoteOffline() {
+        offline = true;
+        lastRemoteOk = false;
+        lastRemoteAttempt = System.currentTimeMillis();
+    }
 
     private FilePersistenceManager() {}
 
@@ -132,6 +159,14 @@ public final class FilePersistenceManager {
                     sb.append("lat=").append(u.getLocation().lat()).append('\n');
                     sb.append("lng=").append(u.getLocation().lon()).append('\n');
                 }
+                if (u.getFullAddress() != null) {
+                    Address a = u.getFullAddress();
+                    sb.append("addrDistrict=").append(safe(a.getDistrict())).append('\n');
+                    sb.append("addrUpazila=").append(safe(a.getUpazila())).append('\n');
+                    sb.append("addrUnion=").append(safe(a.getUnion())).append('\n');
+                    sb.append("addrPostcode=").append(safe(a.getPostcode())).append('\n');
+                    sb.append("addrDetail=").append(safe(a.getHospitalOrDetail())).append('\n');
+                }
                 sb.append("---\n");
             } else if ("requests.txt".equals(fileName) && obj instanceof BloodRequest r) {
                 sb.append("id=").append(safe(r.getId())).append('\n');
@@ -225,6 +260,14 @@ public final class FilePersistenceManager {
                 if (m.containsKey("lat") && m.containsKey("lng")) {
                     u.setLocation(new GeoPoint(Double.parseDouble(m.get("lat")), Double.parseDouble(m.get("lng"))));
                 }
+                if (m.containsKey("addrDistrict")) {
+                    u.setFullAddress(new Address(
+                        m.getOrDefault("addrDistrict", ""),
+                        m.getOrDefault("addrUpazila", ""),
+                        m.getOrDefault("addrUnion", ""),
+                        m.getOrDefault("addrPostcode", ""),
+                        m.getOrDefault("addrDetail", "")));
+                }
                 return u;
             } else if ("requests.txt".equals(fileName)) {
                 GeoPoint gp = (m.containsKey("lat") && m.containsKey("lng"))
@@ -295,42 +338,47 @@ public final class FilePersistenceManager {
     }
 
     private static byte[] readRemote(String fileName) {
-        if ("local".equalsIgnoreCase(SERVER_URL)) return null;
+        if (!shouldTryRemote()) return null;
         try {
             HttpRequest req = HttpRequest.newBuilder()
                     .uri(URI.create(SERVER_URL + "/data?file=" + fileName))
-                    .timeout(Duration.ofSeconds(5))
+                    .timeout(Duration.ofSeconds(4))
                     .GET()
                     .build();
             HttpResponse<byte[]> res = HTTP.send(req, HttpResponse.BodyHandlers.ofByteArray());
-            lastRemoteOk = true;
+            markRemoteOk();
             if (res.statusCode() == 200) return res.body();
         } catch (Exception e) {
-            lastRemoteOk = false;
-            System.err.println("[RedGrid] remote read failed (" + fileName + "), using local: " + e.getMessage());
+            markRemoteOffline();
+            System.err.println("[RedGrid] offline, using local " + fileName + ": " + e.getMessage());
         }
         return null;
     }
 
     /** Returns true only when the server confirmed the write. */
     private static boolean writeRemote(String fileName, byte[] bytes) {
-        if ("local".equalsIgnoreCase(SERVER_URL)) return true;
+        if (isLocalMode()) return true;
+        // Offline: keep the local copy and a dirty marker; no network delay.
+        if (!shouldTryRemote()) return false;
         try {
             HttpRequest req = HttpRequest.newBuilder()
                     .uri(URI.create(SERVER_URL + "/data?file=" + fileName))
-                    .timeout(Duration.ofSeconds(5))
+                    .timeout(Duration.ofSeconds(4))
                     .header("Content-Type", "text/plain; charset=utf-8")
                     .POST(HttpRequest.BodyPublishers.ofByteArray(bytes))
                     .build();
             HttpResponse<Void> res = HTTP.send(req, HttpResponse.BodyHandlers.discarding());
-            lastRemoteOk = res.statusCode() >= 200 && res.statusCode() < 300;
-            if (!lastRemoteOk) {
+            boolean ok = res.statusCode() >= 200 && res.statusCode() < 300;
+            if (ok) {
+                markRemoteOk();
+            } else {
+                markRemoteOffline();
                 System.err.println("[RedGrid] remote write rejected (" + fileName + "): HTTP " + res.statusCode());
             }
-            return lastRemoteOk;
+            return ok;
         } catch (Exception e) {
-            lastRemoteOk = false;
-            System.err.println("[RedGrid] remote write failed (" + fileName + "): " + e.getMessage());
+            markRemoteOffline();
+            System.err.println("[RedGrid] offline, saved " + fileName + " locally: " + e.getMessage());
             return false;
         }
     }

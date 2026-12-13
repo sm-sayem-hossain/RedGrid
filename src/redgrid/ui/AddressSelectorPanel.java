@@ -170,6 +170,38 @@ public class AddressSelectorPanel extends JPanel {
         postcodeCombo.setSelectedIndex(0);
     }
 
+    /** Preselects a saved address (best effort by display name / postcode code). */
+    public void setSelectedAddress(Address address) {
+        if (address == null) return;
+        selectByName(districtCombo, address.getDistrict());
+        selectByName(upazilaCombo, address.getUpazila());
+        selectByName(unionCombo, address.getUnion());
+        selectPostcode(address.getPostcode());
+        if (showHospitalField) hospitalField.setText(address.getHospitalOrDetail());
+    }
+
+    private void selectByName(JComboBox<Object> box, String name) {
+        if (name == null || name.isBlank()) return;
+        for (int i = 0; i < box.getItemCount(); i++) {
+            Object item = box.getItemAt(i);
+            if (item != null && item.toString().equals(name)) {
+                box.setSelectedIndex(i);
+                return;
+            }
+        }
+    }
+
+    private void selectPostcode(String code) {
+        if (code == null || code.isBlank()) return;
+        for (int i = 0; i < postcodeCombo.getItemCount(); i++) {
+            Object item = postcodeCombo.getItemAt(i);
+            if (item instanceof Postcode p && p.getCode().equals(code)) {
+                postcodeCombo.setSelectedIndex(i);
+                return;
+            }
+        }
+    }
+
     // ---------- Public Getters ----------
 
     public Address getSelectedAddress() {

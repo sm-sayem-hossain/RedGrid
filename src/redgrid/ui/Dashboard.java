@@ -25,9 +25,9 @@ public class Dashboard extends JFrame {
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("MMM d, yyyy");
     private static final DateTimeFormatter FMT_TIME = DateTimeFormatter.ofPattern("MMM d, HH:mm");
 
-    private final User me;
+    private User me;
     /** Non-null only when this account is a Donor; recipients get no alerts. */
-    private final Donor donor;
+    private Donor donor;
     private final JLabel statDonorStatus = Theme.label("", Theme.sans(Font.BOLD, 16), Theme.INK);
     private final JLabel statDonorSubtitle = Theme.label("", Theme.mono(11), Theme.MUTED);
     private final JLabel statAlertCount = Theme.label("0", Theme.display(Font.BOLD, 22), Theme.ACCENT);
@@ -95,6 +95,7 @@ public class Dashboard extends JFrame {
             String sig = dataSignature();
             if (sig.equals(lastDataSignature)) return;
             lastDataSignature = sig;
+            reloadIdentity();
             refreshStatus();
             refreshRequests();
             if (donor != null) refreshAlerts();
@@ -128,6 +129,17 @@ public class Dashboard extends JFrame {
             sb.append(u.getId()).append(':').append(u.getName()).append(':')
               .append(u.getPhone()).append(':').append(u.getDistrict()).append(',');
         return sb.toString();
+    }
+
+    /**
+     * Re-resolves this account from the Store. A sync reload replaces every
+     * user object, so the dashboard must not keep writing to the old instance.
+     */
+    private void reloadIdentity() {
+        User fresh = Store.findById(me.getId());
+        if (fresh == null) return;
+        me = fresh;
+        donor = fresh instanceof Donor d ? d : null;
     }
 
     /** Blood group shared by donor and recipient accounts. */
@@ -349,6 +361,7 @@ public class Dashboard extends JFrame {
     }
 
     private void refreshStatus() {
+        reloadIdentity();
         if (donor == null) {
             statDonorStatus.setText(myBloodGroup().label() + " · Recipient Account");
             statDonorStatus.setForeground(Theme.INK);
@@ -408,6 +421,7 @@ public class Dashboard extends JFrame {
     }
 
     private void refreshRequests() {
+        reloadIdentity();
         myRequests.clear();
         myReqById.clear();
         int openCount = 0;
@@ -478,11 +492,15 @@ public class Dashboard extends JFrame {
 
     /** Closes the request selected in the recipient's own-request list. */
     private void closeSelectedRequest() {
+        reloadIdentity();
         String selected = myReqList.getSelectedValue();
         BloodRequest req = selected == null ? null : myReqById.get(selected);
         if (req == null) {
             ThemeKits.error(this, "Select one of your open requests first.");
             return;
+        }
+        for (BloodRequest fresh : Store.getRequests()) {
+            if (fresh.getId().equals(req.getId())) { req = fresh; break; }
         }
         String err = Store.closeRequest(req, me);
         if (err != null) { ThemeKits.error(this, err); return; }
@@ -514,6 +532,7 @@ public class Dashboard extends JFrame {
 
         submit.addActionListener(e -> {
             try {
+                reloadIdentity();
                 if (group.getSelectedIndex() <= 0) {
                     ThemeKits.error(this, "Please select a valid blood group.");
                     return;
@@ -706,10 +725,12 @@ public class Dashboard extends JFrame {
 
         // Switch to Edit Mode
         editBtn.addActionListener(e -> {
+            reloadIdentity();
             nameField.setText(me.getName());
             phoneField.setText(me.getPhone());
             bloodCombo.setSelectedItem(myBloodGroup().label());
             if (donorToggle != null) donorToggle.setSelected(donor.isAvailableAsDonor());
+            if (me.getFullAddress() != null) addressSelector.setSelectedAddress(me.getFullAddress());
             cardLayout.show(container, "edit");
         });
 
@@ -718,6 +739,7 @@ public class Dashboard extends JFrame {
 
         // Save
         saveBtn.addActionListener(e -> {
+            reloadIdentity();
             String newName = nameField.getText().trim();
             String newPhone = phoneField.getText().trim();
             if (newName.isEmpty()) {
@@ -846,6 +868,7 @@ public class Dashboard extends JFrame {
 
     /** Rebuilds the in-app pending alert list (no pop-ups). */
     public void refreshAlerts() {
+        reloadIdentity();
         String selected = pendingList.getSelectedValue();
         String selectedId = selected == null ? null : selected.split("  ")[0];
 
@@ -883,11 +906,15 @@ public class Dashboard extends JFrame {
     }
 
     private void actOnSelected(boolean accept) {
+        reloadIdentity();
         if (donor == null) return;
         String id = pendingList.getSelectedValue();
         if (id == null) { ThemeKits.error(this, "Select an alert from the list first."); return; }
         BloodRequest req = pendingById.get(id.split("  ")[0]);
         if (req == null) return;
+        for (BloodRequest fresh : Store.getRequests()) {
+            if (fresh.getId().equals(req.getId())) { req = fresh; break; }
+        }
 
         if (!accept) {
             String err = Store.setResponse(req, donor, BloodRequest.Response.DECLINED);

@@ -137,7 +137,7 @@ public class LoginFrame extends JFrame {
         if (FilePersistenceManager.isLocalMode()) return "● LOCAL MODE — data stays on this computer";
         return FilePersistenceManager.lastSyncOk()
                 ? "● CONNECTED — synced with the RedGrid server"
-                : "● OFFLINE — using local data; accounts registered elsewhere may be missing";
+                : "● OFFLINE — using local files; changes sync when the server returns";
     }
 
     private Color syncStatusColor() {
