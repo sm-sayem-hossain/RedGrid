@@ -24,7 +24,7 @@ public final class FilePersistenceManager {
     private static final String DEFAULT_SERVER = "https://5000-agrgd4tojxxomdkgbhvrd26e4u.instabox.tech";
     private static final String SERVER_URL = resolveServerUrl();
     private static final HttpClient HTTP = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(2))
+            .connectTimeout(Duration.ofSeconds(4))
             .build();
 
     /** Whether the last remote request reached the server (for the login status line). */
