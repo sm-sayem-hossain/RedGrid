@@ -145,6 +145,8 @@ public final class Store {
         User account = role == User.Role.RECIPIENT
                 ? new Recipient(id, name.trim(), phone, password, "—", group)
                 : new Donor(id, name.trim(), phone, password, "—", group);
+        // New donors are available by default; they can still opt out in Profile.
+        if (account instanceof Donor d) d.setAvailableAsDonor(true);
         users.add(account);
         saveUsers();
         return null;

@@ -29,8 +29,11 @@ RedGrid/
 │   │   ├── unions.json
 │   │   └── upazilas.json
 │   ├── records.txt
+│   ├── records.txt.dirty
 │   ├── requests.txt
-│   └── users.txt
+│   ├── requests.txt.dirty
+│   ├── users.txt
+│   └── users.txt.dirty
 ├── skills/
 │   └── system/
 │       └── run-workflow/
@@ -598,7 +601,7 @@ _Geo dataset with 495 records — format and a sample record are documented in *
 
 ### `data/records.txt`
 
-_Lines: 18 · Bytes: 317_
+_Lines: 27 · Bytes: 471_
 
 ````text
 id=DN-0001
@@ -619,11 +622,28 @@ hospital=khulna hospital
 district=Khulna
 date=2026-12-12
 ---
+id=DN-0003
+donorId=U-0006
+donorName=01811111111
+recipientName=01611111111
+bloodGroup=O_NEG
+hospital=saradr hospital
+district=Bagerhat
+date=2026-12-13
+---
+````
+
+### `data/records.txt.dirty`
+
+_Lines: 1 · Bytes: 0_
+
+````text
+
 ````
 
 ### `data/requests.txt`
 
-_Lines: 50 · Bytes: 806_
+_Lines: 63 · Bytes: 1016_
 
 ````text
 id=RQ-0001
@@ -676,11 +696,32 @@ status=OPEN
 lat=23.9570904
 lng=91.1119286
 ---
+id=RQ-0005
+recipientId=U-0007
+recipientName=01611111111
+bloodGroup=O_NEG
+bags=1
+hospital=saradr hospital
+district=Bagerhat
+urgent=true
+status=FULFILLED
+lat=22.651568
+lng=89.785938
+responses=U-0006:ACCEPTED
+---
+````
+
+### `data/requests.txt.dirty`
+
+_Lines: 1 · Bytes: 0_
+
+````text
+
 ````
 
 ### `data/users.txt`
 
-_Lines: 57 · Bytes: 824_
+_Lines: 34 · Bytes: 506_
 
 ````text
 role=ADMIN
@@ -692,54 +733,39 @@ district=Dhaka
 lat=23.7259
 lng=90.3973
 ---
-role=RECIPIENT
-id=U-0001
-name=01610288868
-phone=01610288868
-password=01610288868
-district=—
-bloodGroup=O_POS
----
 role=DONOR
-id=U-0002
-name=01560023324
-phone=01560023324
-password=01560023324
-district=Khulna
-bloodGroup=O_POS
-lastDonation=2026-12-12
+id=U-0006
+name=01811111111
+phone=01811111111
+password=01811111111
+district=Bagerhat
+bloodGroup=O_NEG
+lastDonation=2026-12-13
 availableAsDonor=true
-lat=22.815774
-lng=89.568679
----
-role=DONOR
-id=U-0003
-name=01444444444
-phone=01444444444
-password=01444444444
-district=—
-bloodGroup=O_NEG
-lastDonation=
-availableAsDonor=false
----
-role=DONOR
-id=U-0004
-name=Muslima
-phone=01784598972
-password=mumo12345
-district=—
-bloodGroup=O_NEG
-lastDonation=
-availableAsDonor=false
+lat=22.651568
+lng=89.785938
+addrDistrict=Bagerhat
+addrUpazila=Bagerhat Sadar
+addrUnion=
+addrPostcode=
+addrDetail=
 ---
 role=RECIPIENT
-id=U-0005
-name=Muftasim Fuad
-phone=01621114545
-password=0162114545
+id=U-0007
+name=01611111111
+phone=01611111111
+password=01611111111
 district=—
 bloodGroup=O_NEG
 ---
+````
+
+### `data/users.txt.dirty`
+
+_Lines: 1 · Bytes: 0_
+
+````text
+
 ````
 
 ## Folder: `skills/system/run-workflow/`
@@ -2684,7 +2710,7 @@ public final class MatchingEngine {
 
 ### `src/redgrid/service/Store.java`
 
-_Lines: 328 · Bytes: 14051_
+_Lines: 330 · Bytes: 14203_
 
 ````java
 package redgrid.service;
@@ -2834,6 +2860,8 @@ public final class Store {
         User account = role == User.Role.RECIPIENT
                 ? new Recipient(id, name.trim(), phone, password, "—", group)
                 : new Donor(id, name.trim(), phone, password, "—", group);
+        // New donors are available by default; they can still opt out in Profile.
+        if (account instanceof Donor d) d.setAvailableAsDonor(true);
         users.add(account);
         saveUsers();
         return null;
@@ -3429,7 +3457,7 @@ public class AdminConsole extends JFrame {
 
 ### `src/redgrid/ui/Dashboard.java`
 
-_Lines: 959 · Bytes: 44596_
+_Lines: 971 · Bytes: 45179_
 
 ````java
 package redgrid.ui;
@@ -4316,7 +4344,9 @@ public class Dashboard extends JFrame {
         for (BloodRequest req : Store.getRequests()) {
             if (req.getStatus() != BloodRequest.Status.OPEN) continue;
             if (req.responseOf(donor.getId()) != BloodRequest.Response.PENDING) continue;
-            if (!donor.isAvailableAsDonor() || !donor.isEligible()) continue;
+            // Show matching requests even when alerts are off; accepting will
+            // offer to enable them. A resting donor still cannot help.
+            if (!donor.isEligible()) continue;
             if (!MatchingEngine.evaluateABO_Rh(donor.getBloodGroup(), req.getBloodGroup())) continue;
             if (!MatchingEngine.sameDistrict(donor, req)) continue;
             pendingById.put(req.getId(), req);
@@ -4358,6 +4388,16 @@ public class Dashboard extends JFrame {
             refreshAlerts();
             ThemeKits.info(this, "Alert declined — you won't be prompted for this request again.");
             return;
+        }
+
+        if (!donor.isAvailableAsDonor()) {
+            int enable = JOptionPane.showConfirmDialog(this,
+                "Donor alerts are currently off. Enable them and accept this request?",
+                "Enable donor alerts", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+            if (enable != JOptionPane.YES_OPTION) return;
+            donor.setAvailableAsDonor(true);
+            Store.saveUsers();
+            refreshStatus();
         }
 
         int confirm = JOptionPane.showConfirmDialog(this,

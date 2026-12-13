@@ -882,7 +882,9 @@ public class Dashboard extends JFrame {
         for (BloodRequest req : Store.getRequests()) {
             if (req.getStatus() != BloodRequest.Status.OPEN) continue;
             if (req.responseOf(donor.getId()) != BloodRequest.Response.PENDING) continue;
-            if (!donor.isAvailableAsDonor() || !donor.isEligible()) continue;
+            // Show matching requests even when alerts are off; accepting will
+            // offer to enable them. A resting donor still cannot help.
+            if (!donor.isEligible()) continue;
             if (!MatchingEngine.evaluateABO_Rh(donor.getBloodGroup(), req.getBloodGroup())) continue;
             if (!MatchingEngine.sameDistrict(donor, req)) continue;
             pendingById.put(req.getId(), req);
@@ -924,6 +926,16 @@ public class Dashboard extends JFrame {
             refreshAlerts();
             ThemeKits.info(this, "Alert declined — you won't be prompted for this request again.");
             return;
+        }
+
+        if (!donor.isAvailableAsDonor()) {
+            int enable = JOptionPane.showConfirmDialog(this,
+                "Donor alerts are currently off. Enable them and accept this request?",
+                "Enable donor alerts", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+            if (enable != JOptionPane.YES_OPTION) return;
+            donor.setAvailableAsDonor(true);
+            Store.saveUsers();
+            refreshStatus();
         }
 
         int confirm = JOptionPane.showConfirmDialog(this,
